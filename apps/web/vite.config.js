@@ -8,9 +8,13 @@ const apiTarget = process.env.SYNCSPACE_API ?? 'http://localhost:4000';
 
 export default defineConfig({
   resolve: {
-    // React Three Fiber imports 'three'; the landing page renders with three's WebGPU build, so
-    // point that import there too instead of bundling the classic WebGLRenderer alongside it.
-    alias: [{ find: /^three$/, replacement: fileURLToPath(new URL('./src/features/landing/three/three-for-r3f.js', import.meta.url)) }],
+    // React Three Fiber and ShaderGradient import 'three': give them only the classes they use.
+    // The sign-in light imports the classic WebGL renderer by its own name, 'three-webgl', so the
+    // landing page, which renders with three's WebGPU build, never bundles it.
+    alias: [
+      { find: /^three$/, replacement: fileURLToPath(new URL('./src/features/landing/three/three-for-r3f.js', import.meta.url)) },
+      { find: /^three-webgl$/, replacement: fileURLToPath(import.meta.resolve('three')) },
+    ],
   },
   plugins: [
     react(),
@@ -97,10 +101,10 @@ export default defineConfig({
     sourcemap: true,
     rolldownOptions: {
       output: {
-        // Chunks of the landing page's 3D code (three.js, React Three Fiber, the light table, Spline)
+        // Chunks of 3D code (three.js, React Three Fiber, the light table, Spline, the sign-in light)
         // go to assets/3d, which the service worker leaves out of its precache.
         chunkFileNames: (chunk) =>
-          chunk.moduleIds.some((id) => /[\\/](three|@react-three|@splinetool)[\\/]|[\\/]features[\\/]landing[\\/](three|SplineDesk)/.test(id))
+          chunk.moduleIds.some((id) => /[\\/](three|@react-three|@splinetool|@shadergradient)[\\/]|[\\/]features[\\/]landing[\\/](three|SplineDesk)/.test(id))
             ? 'assets/3d/[name]-[hash].js'
             : 'assets/[name]-[hash].js',
       },

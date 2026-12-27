@@ -20,7 +20,9 @@
   "dependencies": {
     "@fontsource-variable/atkinson-hyperlegible-next": "5.3.0",
     "@fontsource-variable/literata": "5.3.0",
+    "@gsap/react": "2.1.2",
     "@react-three/fiber": "9.8.1",
+    "@shadergradient/react": "2.4.25",
     "@splinetool/react-spline": "4.1.0",
     "@splinetool/runtime": "2.0.79",
     "@syncspace/shared": "0.1.0",
@@ -35,6 +37,7 @@
     "@tiptap/react": "3.31.4",
     "@tiptap/starter-kit": "3.31.4",
     "@tiptap/y-tiptap": "3.0.9",
+    "gsap": "3.15.1",
     "lib0": "0.2.119",
     "lucide-react": "1.55.0",
     "react": "19.3.0",

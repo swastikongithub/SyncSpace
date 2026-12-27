@@ -1,82 +1,11 @@
 // An interactive explanation of SyncSpace's core promise, using real Yjs replicas in the page:
-// two devices and a server. Each device can be taken offline; its edits queue on the device and
-// merge when it reconnects. Plain DOM sheets with CSS transforms (see ADR 0005).
+// two devices and a server (lib/replica-network.js). Each device can be taken offline; its edits
+// queue on the device and merge when it reconnects. Plain DOM sheets with CSS transforms.
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import * as Y from 'yjs';
+import { createReplicaNetwork } from '../../lib/replica-network.js';
 import { useAnnounce } from '../../ui/Announcer.jsx';
 
-const SEED = 'Lab meeting moved to Thursday. Bring the results.';
-const LATENCY_MS = 140;
-
-function createNetwork() {
-  const docs = { laptop: new Y.Doc(), server: new Y.Doc(), phone: new Y.Doc() };
-  docs.server.getText('page').insert(0, SEED);
-  const seed = Y.encodeStateAsUpdate(docs.server);
-  Y.applyUpdate(docs.laptop, seed, 'net');
-  Y.applyUpdate(docs.phone, seed, 'net');
-
-  const online = { laptop: true, phone: true };
-  const unsent = { laptop: 0, phone: 0 };
-  const listeners = new Set();
-  const changed = () => listeners.forEach((listener) => listener());
-  const timers = new Set();
-
-  const later = (fn) => {
-    const timer = setTimeout(() => {
-      timers.delete(timer);
-      fn();
-    }, LATENCY_MS);
-    timers.add(timer);
-  };
-
-  docs.server.on('update', (update, origin) => {
-    for (const device of ['laptop', 'phone']) {
-      if (origin?.from !== device && online[device]) later(() => online[device] && Y.applyUpdate(docs[device], update, 'net'));
-    }
-  });
-
-  for (const device of ['laptop', 'phone']) {
-    docs[device].on('update', (update, origin) => {
-      if (origin === 'net') return;
-      if (online[device]) {
-        later(() => {
-          if (!online[device]) return; // dropped in flight: resent on reconnect
-          Y.applyUpdate(docs.server, update, { from: device });
-        });
-      } else {
-        unsent[device] += 1;
-        changed();
-      }
-    });
-  }
-
-  function setOnline(device, value) {
-    online[device] = value;
-    if (value) {
-      // Reconnecting: exchange exactly what each side is missing, then everything is in register.
-      Y.applyUpdate(docs.server, Y.encodeStateAsUpdate(docs[device], Y.encodeStateVector(docs.server)), { from: device });
-      Y.applyUpdate(docs[device], Y.encodeStateAsUpdate(docs.server, Y.encodeStateVector(docs[device])), 'net');
-      unsent[device] = 0;
-    }
-    changed();
-  }
-
-  return {
-    docs,
-    online,
-    unsent,
-    setOnline,
-    subscribe: (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    /** Cancels in-flight deliveries. The docs are left to garbage collection. */
-    stop() {
-      timers.forEach(clearTimeout);
-      timers.clear();
-    },
-  };
-}
+export const DEMO_SEED = 'Lab meeting moved to Thursday. Bring the results.';
 
 /** A <textarea> bound to a Y.Text, keeping the caret steady while remote edits arrive. */
 function ReplicaText({ ytext, label, readOnly, id }) {
@@ -178,36 +107,18 @@ function Link({ connected }) {
 }
 
 /**
- * @param {{ onState?: (state: Record<'laptop' | 'server' | 'phone', { text: string, online: boolean, unsent: number }>) => void }} props
- *   onState: called with every replica's text and connection whenever any of them changes (the
- *   landing page's light table draws these copies).
+ * @param {{ network?: ReturnType<typeof createReplicaNetwork> }} props
+ *   network: replicas owned by the caller (the landing page draws them on its light table);
+ *   without one the demo makes its own.
  */
-export default function ReplicaDemo({ onState }) {
-  const network = useMemo(() => createNetwork(), []);
+export default function ReplicaDemo({ network: shared }) {
+  const own = useMemo(() => (shared ? null : createReplicaNetwork({ seed: DEMO_SEED })), [shared]);
+  const network = shared ?? own;
   const [, rerender] = useReducer((n) => n + 1, 0);
   const announce = useAnnounce();
   useEffect(() => network.subscribe(rerender), [network]);
-  useEffect(() => () => network.stop(), [network]);
-  useEffect(() => {
-    if (!onState) return undefined;
-    const report = () =>
-      onState(
-        Object.fromEntries(
-          ['laptop', 'server', 'phone'].map((key) => [
-            key,
-            { text: network.docs[key].getText('page').toString(), online: key === 'server' || network.online[key], unsent: network.unsent[key] ?? 0 },
-          ]),
-        ),
-      );
-    report();
-    const docs = Object.values(network.docs);
-    docs.forEach((doc) => doc.on('update', report));
-    const unsubscribe = network.subscribe(report);
-    return () => {
-      docs.forEach((doc) => doc.off('update', report));
-      unsubscribe();
-    };
-  }, [network, onState]);
+  useEffect(() => () => own?.stop(), [own]);
+  const generation = network.generation;
 
   const device = (key, name, shortName) => {
     const online = network.online[key];
@@ -232,7 +143,7 @@ export default function ReplicaDemo({ onState }) {
           </button>
         }
       >
-        <ReplicaText id={`demo-${key}`} ytext={network.docs[key].getText('page')} label={`${name} copy of the page`} />
+        <ReplicaText key={generation} id={`demo-${key}`} ytext={network.docs[key].getText('page')} label={`${name} copy of the page`} />
       </Sheet>
     );
   };
@@ -242,7 +153,7 @@ export default function ReplicaDemo({ onState }) {
       {device('laptop', 'Your laptop', 'your laptop')}
       <Link connected={network.online.laptop} />
       <Sheet title="Server" status="Stores every copy’s edits">
-        <ReplicaText id="demo-server" ytext={network.docs.server.getText('page')} label="Server copy of the page" readOnly />
+        <ReplicaText key={generation} id="demo-server" ytext={network.docs.server.getText('page')} label="Server copy of the page" readOnly />
       </Sheet>
       <Link connected={network.online.phone} />
       {device('phone', 'Ana’s phone', 'Ana’s phone')}

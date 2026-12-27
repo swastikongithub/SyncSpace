@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { api, NetworkError, onUnauthorized } from '../lib/api.js';
 import { deviceMemory } from '../lib/device-memory.js';
-import { clearAll } from '../lib/resource.js';
+import { clearAll, refreshAll } from '../lib/resource.js';
 
 const AuthContext = createContext(null);
 
@@ -19,6 +19,7 @@ export function AuthProvider({ children }) {
     return { status: 'checking', user: last };
   });
   const checking = useRef(null);
+  const userId = state.user?.id;
 
   const verify = useCallback(() => {
     checking.current ??= (async () => {
@@ -79,10 +80,12 @@ export function AuthProvider({ children }) {
     await beforeCommit?.();
     deviceMemory.setPendingSignOut(false);
     deviceMemory.setLastUser(user);
-    clearAll();
+    // Signing in again after a session ended happens on top of an open page: it must not go blank.
+    if (user.id === userId) refreshAll();
+    else clearAll();
     setState({ status: 'signed-in', user });
     return user;
-  }, []);
+  }, [userId]);
 
   const register = useCallback(async ({ name, email, password }, { beforeCommit } = {}) => {
     const { user } = await api.post('/auth/register', { name, email, password });
@@ -96,7 +99,8 @@ export function AuthProvider({ children }) {
 
   /**
    * Signs out. `eraseDevice` also deletes this user's offline copies from this browser.
-   * Returns { serverConfirmed } so the UI can be honest when the server could not be reached.
+   * Returns { serverConfirmed, erased } so the UI can be honest when the server could not be
+   * reached, or the browser would not delete the copies.
    */
   const signOut = useCallback(
     async ({ eraseDevice = false } = {}) => {
@@ -110,12 +114,17 @@ export function AuthProvider({ children }) {
         deviceMemory.setPendingSignOut(true);
       }
       // Already loaded: being signed in needs it (local-data.jsx).
-      if (eraseDevice && user) await import('@syncspace/sync-client').then(({ deleteUserStore }) => deleteUserStore(user.id)).catch(() => {});
+      let erased = false;
+      if (eraseDevice && user) {
+        erased = await import('@syncspace/sync-client')
+          .then(({ deleteUserStore }) => deleteUserStore(user.id))
+          .then(() => true, () => false);
+      }
       deviceMemory.setLastUser(null);
       clearAll();
       // When offline, the sign-in page explains that the server session ends once back online.
       setState({ status: 'signed-out', user: null, serverSignOutPending: !serverConfirmed });
-      return { serverConfirmed };
+      return { serverConfirmed, erased };
     },
     [state.user],
   );

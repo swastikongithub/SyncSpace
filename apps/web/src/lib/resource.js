@@ -69,6 +69,17 @@ export function clearAll() {
 }
 
 /**
+ * After the same person signs in again: what is on screen stays while a fresh copy loads, and
+ * anything not on screen is forgotten, to be loaded when it is next needed.
+ */
+export function refreshAll() {
+  for (const key of [...entries.keys()]) {
+    if (listeners.get(key)?.size) void load(key, { force: true });
+    else entries.delete(key);
+  }
+}
+
+/**
  * Subscribes to a cached resource and loads it when missing or stale.
  * `key` may be null to skip loading (e.g. while a dependency is unknown).
  */

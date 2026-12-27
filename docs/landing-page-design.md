@@ -61,7 +61,15 @@ A still drawing in HTML (`StagePoster.jsx`) shows the same pages from the first 
 
 **Cost control.** The 3D code (`assets/3d/`) and the story are separate downloads, requested after the page has painted. Frames are drawn only while something moves and the table is on screen. A keystroke redraws one page, not three, while your copy hides the others. The droplets are run once, unseen, in the first frame, because preparing their shaders took half a second on a slowed phone when it was left until they were needed.
 
-@@MEASURED@@
+**Measured** on 2026-12-27 with [`scripts/measure-landing.js`](../scripts/measure-landing.js): cold loads of the production build over loopback, Chromium 156 with WebGPU, medians of three runs ([raw JSON](measurements/2026-12-27-landing.json)).
+
+| | First contentful paint | First 3D frame | Transferred |
+|---|---|---|---|
+| Desktop, unthrottled | 180 ms | 990 ms | 629 KiB |
+| Desktop, slow 4G + 4× CPU slowdown | 1.96 s | 6.35 s | 629 KiB |
+| Pixel 7 emulation, slow 4G + 4× CPU slowdown | 1.95 s | 6.35 s | 629 KiB |
+
+The 3D code is 274 KiB of the total. Until its first frame, the still drawing shows the same page. The previous version of this page, timed the same way within the same few minutes, took 1.99 s and 6.64 s on the slowed desktop and 2.11 s and 6.81 s on the slowed phone. Single runs differ by more than a second, so this is no real difference in speed.
 
 ## 5. Accessibility
 

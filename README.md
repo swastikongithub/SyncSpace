@@ -14,7 +14,7 @@ The landing page at `/` explains the idea on a **light table**: each copy of a d
 
 | The offline chapter (WebGPU) | Dark mode |
 |---|---|
-| ![Landing page: your copy lifted out of register, its new paragraph in wet violet ink, beside the text "Lose the connection. Keep the sentence."](docs/screenshots/landing-offline.png) | ![Landing page in dark mode: the light pad glowing on a dark desk beside the headline](docs/screenshots/landing-dark.png) |
+| ![Landing page: your copy of “Lab notes, week 6” has slid aside with a new violet line the other two copies lack, beside the text “Lose the connection. Keep the sentence.”](docs/screenshots/landing-offline.png) | ![Landing page in dark mode: three copies of one page in line on the light table, beside the headline “Write together, even when the connection drops.”](docs/screenshots/landing-dark.png) |
 
 ## Contents
 
@@ -49,7 +49,7 @@ The landing page at `/` explains the idea on a **light table**: each copy of a d
 - **Nothing silently lost:** if a collaborator deleted a paragraph you edited offline, your pre-merge copy is saved to History and you are told.
 - **Search** across your workspaces (titles and text, scoped to your memberships). Offline, it searches the titles of documents on the device.
 - **Activity:** a short feed of meaningful events (joins, new documents, edit sessions, restores).
-- **Landing page:** at `/` for visitors without a session (signed-in people go straight to their workspace). A story told beside a 3D light table, a live Yjs demo that drives it, the app's features, how storage works, and calls to action. See [docs/landing-page-design.md](docs/landing-page-design.md).
+- **Landing page:** at `/` for visitors without a session (signed-in people go straight to their workspace). A story told beside a 3D light table whose pages carry real words, a live demo that drives the table, screenshots of the app, and calls to action. See [docs/landing-page-design.md](docs/landing-page-design.md).
 
 ## Quick start
 
@@ -217,9 +217,9 @@ The visual identity was derived from the product's core idea: every replica is a
 | Suite | Count | Runs against |
 |---|---|---|
 | Server: auth, rate limits, permissions, documents, collaboration, offline, history, convergence, CSP, precompressed static delivery | 84 tests in 10 files | Real HTTP + WebSocket server, real MongoDB (in-memory or `TEST_MONGODB_URI`), the real sync engine |
-| Web: sync status wording, editor schema round-trips, link sanitising, landing-page choreography and animation | 42 | Node |
+| Web: sync status wording, editor schema round-trips, link sanitising, the landing page's story and sheets | 50 | Node |
 | Shared: protocol framing and roles | 7 | Node |
-| End-to-end (Playwright, Chromium desktop and Pixel 7) | 15 | Production build served by the API, service worker active |
+| End-to-end (Playwright, Chromium desktop and Pixel 7) | 42 | Production build served by the API, service worker active |
 
 Highlights:
 
@@ -244,8 +244,8 @@ Highlights:
     - the 3D stage renders (WebGPU, or WebGL 2 on the GPU-less CI runner);
     - it follows the story, and draws no frames when idle or off screen;
     - the live demo merges and drives the stage;
-    - the SVG fallback when no 3D API exists;
-    - reduced motion, axe, and no overflow at 320–412 px.
+    - the still HTML drawing when no 3D API exists;
+    - reduced motion, short windows, axe, and the phone layout.
 
 GitHub Actions ([ci.yml](.github/workflows/ci.yml)) runs the JS-only check, lint, all suites against a `mongo:8.0` service container, the production build, the Playwright suite and the Docker build on every push.
 
@@ -265,22 +265,22 @@ Reconnect catch-up after missing 200 remote edits while holding 20 offline edits
 
 **Web bundle** (production build):
 
-- First load is about 160 KB of gzipped JavaScript, about 7 KB of it the landing page's HTML and choreography.
-- The editor route lazy-loads a further 148 KB, and CSS is 11 KB.
-- The landing page's 3D code is a separate lazy chunk: about 360 KB gzip, 281 KiB as Brotli on the wire. It is not part of the offline shell.
-- The service worker precaches 1.4 MB (app shell and Latin fonts) for offline use.
+- First load is about 167 KB of gzipped JavaScript, and CSS is 15 KB. The landing page then loads about 50 KB more for its story and live copies, after it has painted.
+- The editor route lazy-loads a further 149 KB.
+- The landing page's 3D code is a separate lazy chunk: about 350 KB gzip, 274 KiB as Brotli on the wire. It is not part of the offline shell.
+- The service worker precaches 1.6 MB (app shell and Latin fonts) for offline use.
 - The server sends precompressed Brotli or gzip copies of the build.
 - The production Docker image measured 301 MB before the landing page was added.
 
-**Landing page** ([`scripts/measure-landing.js`](scripts/measure-landing.js), 2026-10-14). Cold loads of the production build through the real server over loopback, on Chromium 156 with WebGPU, three runs each (medians):
+**Landing page** ([`scripts/measure-landing.js`](scripts/measure-landing.js), 2026-12-27). Cold loads of the production build through the real server over loopback, on Chromium 156 with WebGPU, three runs each (medians):
 
 | | First contentful paint | First 3D frame | Transferred |
 |---|---|---|---|
-| Desktop, unthrottled | 180 ms | 938 ms | 587 KiB |
-| Desktop, slow 4G + 4× CPU slowdown | 1.72 s | 4.79 s | 587 KiB |
-| Pixel 7 emulation, slow 4G + 4× CPU slowdown | 1.81 s | 5.12 s | 587 KiB |
+| Desktop, unthrottled | 180 ms | 990 ms | 629 KiB |
+| Desktop, slow 4G + 4× CPU slowdown | 1.96 s | 6.35 s | 629 KiB |
+| Pixel 7 emulation, slow 4G + 4× CPU slowdown | 1.95 s | 6.35 s | 629 KiB |
 
-These are emulated network and CPU conditions on a fast machine; no physical phone was measured. Details are in [docs/landing-page-design.md](docs/landing-page-design.md#6-loading-fallbacks-and-performance).
+These are emulated network and CPU conditions on a fast machine; no physical phone was measured. Details are in [docs/landing-page-design.md](docs/landing-page-design.md#4-how-it-is-built).
 
 No user counts or production traffic figures exist: SyncSpace has not been publicly deployed (see below).
 

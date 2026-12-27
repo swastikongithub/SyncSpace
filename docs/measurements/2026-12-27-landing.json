@@ -1,0 +1,205 @@
+{
+  "measuredAt": "2026-12-27T17:50:09.139Z",
+  "environment": {
+    "os": "Windows_NT 10.0.26200",
+    "cpu": "13th Gen Intel(R) Core(TM) i7-13700HX",
+    "cores": 24,
+    "node": "v24.22.3",
+    "browser": "Chromium 156.0.8078.4",
+    "gpuAdapter": "nvidia lovelace",
+    "server": "SyncSpace API serving apps/web/dist over loopback (precompressed Brotli)"
+  },
+  "method": "Cold loads, cache disabled, fresh context per run. FCP/LCP from the Paint and LCP APIs; renderer ready and first frame from the stage element (data-renderer, data-frames).",
+  "summary": {
+    "desktop / unthrottled": {
+      "medianMs": {
+        "firstContentfulPaint": 180,
+        "largestContentfulPaint": 180,
+        "rendererReady": 991,
+        "firstFrame": 990
+      },
+      "renderer": "webgpu",
+      "transferKiB": 629,
+      "transfer3dKiB": 274
+    },
+    "desktop / slow-4g-cpu4x": {
+      "medianMs": {
+        "firstContentfulPaint": 1960,
+        "largestContentfulPaint": 1960,
+        "rendererReady": 6369,
+        "firstFrame": 6350
+      },
+      "renderer": "webgpu",
+      "transferKiB": 629,
+      "transfer3dKiB": 274
+    },
+    "pixel-7 / unthrottled": {
+      "medianMs": {
+        "firstContentfulPaint": 236,
+        "largestContentfulPaint": 236,
+        "rendererReady": 960,
+        "firstFrame": 959
+      },
+      "renderer": "webgpu",
+      "transferKiB": 629,
+      "transfer3dKiB": 274
+    },
+    "pixel-7 / slow-4g-cpu4x": {
+      "medianMs": {
+        "firstContentfulPaint": 1952,
+        "largestContentfulPaint": 1952,
+        "rendererReady": 6351,
+        "firstFrame": 6346
+      },
+      "renderer": "webgpu",
+      "transferKiB": 629,
+      "transfer3dKiB": 274
+    }
+  },
+  "runs": [
+    {
+      "device": "desktop",
+      "profile": "unthrottled",
+      "run": 0,
+      "fcp": 356,
+      "lcp": 356,
+      "rendererReady": 1125,
+      "firstFrame": 1124,
+      "renderer": "webgpu",
+      "transferKiB": 629,
+      "transfer3dKiB": 274
+    },
+    {
+      "device": "desktop",
+      "profile": "unthrottled",
+      "run": 1,
+      "fcp": 148,
+      "lcp": 148,
+      "rendererReady": 963,
+      "firstFrame": 961,
+      "renderer": "webgpu",
+      "transferKiB": 629,
+      "transfer3dKiB": 274
+    },
+    {
+      "device": "desktop",
+      "profile": "unthrottled",
+      "run": 2,
+      "fcp": 180,
+      "lcp": 180,
+      "rendererReady": 991,
+      "firstFrame": 990,
+      "renderer": "webgpu",
+      "transferKiB": 629,
+      "transfer3dKiB": 274
+    },
+    {
+      "device": "desktop",
+      "profile": "slow-4g-cpu4x",
+      "run": 0,
+      "fcp": 1852,
+      "lcp": 1852,
+      "rendererReady": 6250,
+      "firstFrame": 6241,
+      "renderer": "webgpu",
+      "transferKiB": 629,
+      "transfer3dKiB": 274
+    },
+    {
+      "device": "desktop",
+      "profile": "slow-4g-cpu4x",
+      "run": 1,
+      "fcp": 1980,
+      "lcp": 1980,
+      "rendererReady": 7020,
+      "firstFrame": 7007,
+      "renderer": "webgpu",
+      "transferKiB": 629,
+      "transfer3dKiB": 274
+    },
+    {
+      "device": "desktop",
+      "profile": "slow-4g-cpu4x",
+      "run": 2,
+      "fcp": 1960,
+      "lcp": 1960,
+      "rendererReady": 6369,
+      "firstFrame": 6350,
+      "renderer": "webgpu",
+      "transferKiB": 629,
+      "transfer3dKiB": 274
+    },
+    {
+      "device": "pixel-7",
+      "profile": "unthrottled",
+      "run": 0,
+      "fcp": 236,
+      "lcp": 236,
+      "rendererReady": 960,
+      "firstFrame": 959,
+      "renderer": "webgpu",
+      "transferKiB": 629,
+      "transfer3dKiB": 274
+    },
+    {
+      "device": "pixel-7",
+      "profile": "unthrottled",
+      "run": 1,
+      "fcp": 576,
+      "lcp": 576,
+      "rendererReady": 1547,
+      "firstFrame": 1545,
+      "renderer": "webgpu",
+      "transferKiB": 629,
+      "transfer3dKiB": 274
+    },
+    {
+      "device": "pixel-7",
+      "profile": "unthrottled",
+      "run": 2,
+      "fcp": 172,
+      "lcp": 172,
+      "rendererReady": 950,
+      "firstFrame": 949,
+      "renderer": "webgpu",
+      "transferKiB": 629,
+      "transfer3dKiB": 274
+    },
+    {
+      "device": "pixel-7",
+      "profile": "slow-4g-cpu4x",
+      "run": 0,
+      "fcp": 1776,
+      "lcp": 1776,
+      "rendererReady": 6351,
+      "firstFrame": 6346,
+      "renderer": "webgpu",
+      "transferKiB": 629,
+      "transfer3dKiB": 274
+    },
+    {
+      "device": "pixel-7",
+      "profile": "slow-4g-cpu4x",
+      "run": 1,
+      "fcp": 1952,
+      "lcp": 1952,
+      "rendererReady": 6942,
+      "firstFrame": 6913,
+      "renderer": "webgpu",
+      "transferKiB": 629,
+      "transfer3dKiB": 274
+    },
+    {
+      "device": "pixel-7",
+      "profile": "slow-4g-cpu4x",
+      "run": 2,
+      "fcp": 2004,
+      "lcp": 2004,
+      "rendererReady": 6029,
+      "firstFrame": 6005,
+      "renderer": "webgpu",
+      "transferKiB": 629,
+      "transfer3dKiB": 274
+    }
+  ]
+}

@@ -94,6 +94,12 @@ describe('CRDT convergence under arbitrary delivery order', () => {
             const withDuplicates = [...inbox, ...inbox.filter((_, i) => (shuffleSeed[i] ?? 0) % 3 === 0)];
             for (const update of withDuplicates) Y.applyUpdate(doc, update, 'net');
           });
+          // Yjs tidies up after merging formatting (it removes markers that no longer do anything), and
+          // that is an edit like any other: the copies agree once they have each other's. The app
+          // passes it on through the server; here, each replica takes what it lacks from the others.
+          for (const doc of replicas) {
+            for (const other of replicas) if (other !== doc) Y.applyUpdate(doc, Y.encodeStateAsUpdate(other, Y.encodeStateVector(doc)), 'net');
+          }
 
           const [first, ...rest] = replicas.map((doc) => fragmentOf(doc).toString());
           for (const other of rest) expect(other).toBe(first);

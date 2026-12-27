@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { gsap, reducedMotion, TIME, useGSAP } from '../../ui/motion.js';
+import { placeCopy, useGSAP } from '../../ui/motion.js';
 
 /**
  * A list as one stack of overlapping sheets, each lying a little over the one before.
@@ -18,8 +18,7 @@ export function SheetStack({ slipped = [], children, ...props }) {
       for (const id of new Set([...before, ...now])) {
         if (before.has(id) === now.has(id)) continue;
         const sheet = list.current.querySelector(`[data-sheet="${id}"]`);
-        const still = !out.current || reducedMotion();
-        if (sheet) gsap.to(sheet, { x: now.has(id) ? 10 : 0, y: now.has(id) ? -4 : 0, duration: still ? 0 : TIME.register });
+        if (sheet) placeCopy(sheet, now.has(id) ? 10 : 0, now.has(id) ? -4 : 0, !out.current);
       }
       out.current = now;
     },
@@ -39,9 +38,8 @@ const TOUCHED = 'group-hover:bg-[color-mix(in_oklab,var(--carbon-wash)_40%,var(-
 
 const SURFACE = {
   still: `bg-sheet ${LIES}`,
-  lying: `bg-sheet ${LIES} ${TOUCHED}`,
-  // Violet, like all ink that exists only on this device.
-  slipped: `bg-sheet shadow-[0_0_0_1px_var(--carbon)] ${TOUCHED}`,
+  // While it is out of line, violet, like all ink that exists only on this device.
+  lying: `bg-sheet ${LIES} data-out:shadow-[0_0_0_1px_var(--carbon)] ${TOUCHED}`,
   // Not on this device while the server is out of reach: the sheet's place, without the sheet.
   absent: `bg-desk ${LIES} group-hover:bg-desk-raised active:bg-desk-raised`,
 };
@@ -49,8 +47,8 @@ const SURFACE = {
 /** One sheet. Whatever it says, it is as tall as the others, so its place can be kept while it loads. */
 export function Sheet({ id, state = 'lying', children, className = '', ...props }) {
   return (
-    <li className={`group relative -mt-1 rounded-t-sheet first:mt-0 last:rounded-b-sheet has-[:focus-visible]:z-10 ${state === 'slipped' ? 'z-10 bg-desk-raised shadow-[0_0_0_1px_var(--rule-strong)]' : ''}`} {...props}>
-      <div data-sheet={id} className={`relative rounded-t-sheet pb-4.5 pt-3.5 group-last:rounded-b-sheet ${SURFACE[state]} ${className}`}>
+    <li className={`group relative -mt-1 rounded-t-sheet first:mt-0 last:rounded-b-sheet has-[:focus-visible]:z-10 has-[>[data-out]]:z-10 has-[>[data-out]]:bg-desk-raised has-[>[data-out]]:shadow-[0_0_0_1px_var(--rule-strong)]`} {...props}>
+      <div data-sheet={id} className={`relative rounded-t-sheet pb-4.5 pt-3.5 group-last:rounded-b-sheet ${SURFACE[state] ?? SURFACE.lying} ${className}`}>
         {children}
       </div>
     </li>

@@ -17,7 +17,7 @@ const STATES = {
 export function RegistrationMark({ state = 'register', size = 22, tone, className = '' }) {
   const { offset, dashed } = STATES[state] ?? STATES.register;
   const plate = useRegister(offset, -offset);
-  const deviceColor = tone === 'current' ? 'currentColor' : state === 'fault' ? 'var(--correction)' : offset > 0 ? 'var(--wet)' : 'var(--ink)';
+  const deviceColor = tone === 'current' ? 'currentColor' : state === 'fault' ? 'var(--correction)' : 'var(--plate, var(--ink))';
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" className={`flex-none overflow-visible ${className}`}>
       <rect x="5" y="5" width="13" height="13" rx="1.5" fill="none" stroke={tone === 'current' ? 'currentColor' : 'var(--graphite)'} strokeWidth="1.6" strokeDasharray={dashed ? '2.6 2.2' : undefined} />

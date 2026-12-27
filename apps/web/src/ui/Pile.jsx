@@ -2,8 +2,7 @@ import { plyClass } from './Ply.jsx';
 import { useRegister } from './motion.js';
 
 // How a copy looks, in the pile and beside its name.
-const device = (slipped, reachable) =>
-  slipped ? 'bg-sheet border-carbon text-carbon' : `bg-sheet border-ink text-ink ${reachable ? '' : 'border-dashed'}`;
+const device = (slipped, reachable) => `bg-sheet ${slipped || reachable ? '' : 'border-dashed'}`;
 const server = (reachable) => `bg-desk-raised text-graphite ${reachable ? 'border-graphite' : 'border-dashed border-rule-strong'}`;
 
 /** One copy in the pile: a small sheet with a few lines of writing, or none while there is no text here. */
@@ -47,7 +46,7 @@ export function Pile({ people, reachable, slipped, blank = false }) {
           />
         );
       })}
-      <Copy x={slipped ? 9 : 0} y={slipped ? -7 : 0} blank={blank} data-copy="device" className={device(slipped, reachable)} />
+      <Copy x={slipped ? 9 : 0} y={slipped ? -7 : 0} blank={blank} data-copy="device" className={`border-ink text-ink data-out:border-carbon data-out:text-carbon ${device(slipped, reachable)}`} />
     </span>
   );
 }
@@ -57,7 +56,7 @@ export function CopyKey({ of, slipped = false, reachable }) {
   return (
     <span
       aria-hidden="true"
-      className={`h-5 w-4 flex-none rounded-sheet border ${of === 'device' ? device(slipped, reachable) : server(reachable)}`}
+      className={`h-5 w-4 flex-none rounded-sheet border ${of === 'device' ? `${slipped ? 'border-carbon' : 'border-ink'} ${device(slipped, reachable)}` : server(reachable)}`}
     />
   );
 }

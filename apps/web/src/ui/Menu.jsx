@@ -8,9 +8,18 @@ const ORIGIN = {
   top: { start: 'origin-bottom-left', end: 'origin-bottom-right' },
 };
 
-/** Slides the menu along its button's edge when the window is too narrow for it, 8 px clear of the side. */
+/** The app header's height, which nothing may open behind. */
+const HEADER = 56;
+
+/**
+ * Slides the menu along its button's edge when the window is too narrow for it, 8 px clear of the
+ * side, and opens it upwards when there is room only there, so the page never moves to show it.
+ */
 function keepOnScreen(root, list, align) {
-  const { left, right } = root.getBoundingClientRect();
+  const { left, right, top, bottom } = root.getBoundingClientRect();
+  const needed = list.offsetHeight + 14;
+  const up = bottom + needed > window.innerHeight && top - HEADER >= needed;
+  list.toggleAttribute('data-up', up);
   const width = list.offsetWidth;
   const viewport = document.documentElement.clientWidth;
   if (align === 'end') list.style.right = `${Math.min(0, right - width - 8)}px`;
@@ -48,7 +57,7 @@ export function Menu({ trigger, items, align = 'end', side = 'bottom', label }) 
       if (!list.current) return;
       if (open) {
         keepOnScreen(root.current, list.current, align);
-        // Near the bottom of the window, the page moves just enough to show all of it.
+        // Only in a window with room neither below nor above does the page move, just enough.
         list.current.scrollIntoView({ block: 'nearest' });
         if (reducedMotion()) gsap.set(list.current, { scale: 1 });
         gsap.to(list.current, { opacity: 1, scale: 1, duration: byKeyboard() ? 0 : TIME.menu });
@@ -104,7 +113,7 @@ export function Menu({ trigger, items, align = 'end', side = 'bottom', label }) 
           aria-label={label}
           className={`absolute z-40 scroll-my-4 max-h-[min(28rem,calc(100dvh-5rem))] w-max min-w-56 max-w-[min(20rem,calc(100vw-1rem))] overflow-y-auto overscroll-contain rounded-lg bg-sheet p-1.5 shadow-lifted ${
             side === 'top' ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
-          } ${align === 'end' ? 'right-0' : 'left-0'} ${ORIGIN[side][align]}`}
+          } ${align === 'end' ? 'right-0' : 'left-0'} ${ORIGIN[side][align]} data-up:bottom-full data-up:top-auto data-up:mb-1.5 data-up:mt-0 ${align === 'end' ? 'data-up:origin-bottom-right' : 'data-up:origin-bottom-left'}`}
         >
           {items.map((item, index) => {
             if (item.separator) return <div key={`sep-${index}`} role="separator" className={`my-1.5 border-t border-rule ${item.className ?? ''}`} />;

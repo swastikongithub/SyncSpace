@@ -25,8 +25,11 @@ const watch = (page) =>
       const words = panel.querySelector('p').textContent;
       if (window.said.at(-1) !== words) window.said.push(words);
       window.tops.add(Math.round(rows.getBoundingClientRect().top));
-      // The sheet is out (violet) exactly while the words say that edits are only here.
-      if (sheet.className.includes('border-carbon') !== /only on this device/.test(words)) window.apart.push(words);
+      // The sheet is violet while the words say that edits are only here, and until it is home again.
+      const here = /only on this device/.test(words);
+      const violet = sheet.hasAttribute('data-out');
+      const sliding = new DOMMatrix(getComputedStyle(sheet).transform).e > 0;
+      if (here ? !violet : violet && !sliding) window.apart.push(words);
       requestAnimationFrame(look);
     };
     look();

@@ -419,10 +419,22 @@
 /* ---------------------------------------------------------------------------------------
    Registration: copies in and out of register
    --------------------------------------------------------------------------------------- */
-/* The plates and sheets themselves are moved by useRegister (src/ui/motion.js). */
+/* The plates and sheets themselves are moved by placeCopy (src/ui/motion.js). A plate is violet for
+   as long as it is out of line. */
+.ss-plate[data-out] {
+  --plate: var(--wet);
+}
 
-/* The shade behind a dialog, dark in both themes. --scrim is its strength while it fades in. */
+/* The shade behind a dialog, dark in both themes. --scrim is its strength while it fades in. Only
+   the shade takes it from the dialog: inherited by the contents, it made the browser work out the
+   style of everything in the dialog again for every frame. */
+@property --scrim {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
 .ss-dialog::backdrop {
+  --scrim: inherit;
   background: rgb(var(--scrim-ink) / calc(0.45 * var(--scrim, 1)));
 }
 

@@ -123,6 +123,18 @@ test('an owner invites, copies the link, withdraws it, changes a role and remove
   await expect(page.getByRole('heading', { name: 'People in this workspace' })).toBeFocused();
 });
 
+test('near the bottom of the window a role menu opens upwards, and the page stays where it is', async ({ browser }) => {
+  const { ownerPage: page } = await two(browser, 'Upwards');
+  const button = role(page, 'Edwin');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const { y, height } = await button.boundingBox();
+  await page.setViewportSize({ width: 1280, height: Math.ceil(y + height + 40) });
+  await button.click();
+  const menu = await choices(page, 'Edwin').boundingBox();
+  expect(menu.y + menu.height).toBeLessThanOrEqual(y);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
 test('the only owner cannot step down or leave; with a second owner, stepping down asks first', async ({ browser }) => {
   const { ownerPage: page } = await two(browser, 'Owners');
   await role(page, 'Olga').click();

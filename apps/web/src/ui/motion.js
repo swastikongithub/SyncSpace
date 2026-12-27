@@ -22,6 +22,18 @@ if (typeof window !== 'undefined') {
 export const byKeyboard = () => lastInput === 'keyboard';
 
 /**
+ * Puts a copy (x, y) out of line with the others, or back in it. It carries `data-out` from leaving
+ * the line until it lies in it again, so whatever marks it as out, its violet and the copy it
+ * uncovers, lasts exactly as long as it is.
+ */
+export function placeCopy(copy, x, y, still = false) {
+  const out = x !== 0 || y !== 0;
+  if (out) copy.dataset.out = '';
+  const duration = still || reducedMotion() ? 0 : TIME.register;
+  gsap.to(copy, { x, y, duration, onComplete: () => !out && copy.removeAttribute('data-out') });
+}
+
+/**
  * A copy's plate or sheet: slides out of line with the others by (x, y) and back. Put the ref on
  * the element. This is the one movement that happens without anyone pressing anything.
  */
@@ -30,7 +42,7 @@ export function useRegister(x, y) {
   const placed = useRef(false);
   useGSAP(
     () => {
-      gsap.to(ref.current, { x, y, duration: placed.current && !reducedMotion() ? TIME.register : 0 });
+      placeCopy(ref.current, x, y, !placed.current);
       placed.current = true;
     },
     { dependencies: [x, y] },

@@ -262,8 +262,23 @@ test('nothing moves beside the words while they are being stored; a copy that is
   await context.setOffline(true);
   await page.keyboard.type('Out');
   await expect.poll(places).toBeGreaterThan(3);
+
+  // It is violet for as long as it is out of line, on the way back too.
+  await page.evaluate(() => {
+    const sheet = document.querySelector('[data-copy="device"]');
+    const now = () => ({ away: new DOMMatrix(getComputedStyle(sheet).transform).e, color: getComputedStyle(sheet).borderTopColor });
+    window.wayBack = [now()];
+    const watch = () => {
+      window.wayBack.push(now());
+      requestAnimationFrame(watch);
+    };
+    watch();
+  });
   await context.setOffline(false);
   await expectStatus(page, 'Stored on server');
+  await expect.poll(() => page.evaluate(() => window.wayBack[0].color !== window.wayBack.at(-1).color)).toBe(true);
+  const colors = await page.evaluate(() => [...new Set(window.wayBack.filter(({ away }) => away > 0.05).map(({ color }) => color))]);
+  expect(colors).toHaveLength(1);
 });
 
 test('a dialog opened from the keyboard is there at once; opened with the pointer it arrives', async ({ page }) => {

@@ -1,106 +1,77 @@
 import { describe, expect, it } from 'vitest';
-import {
-  OUT,
-  createAuthStage,
-  createSpring,
-  describeTable,
-  registerProgress,
-  restingPose,
-  sheetLayout,
-  signInProgress,
-  springSettled,
-  stepSpring,
-} from './registration.js';
+import { ApiError, NetworkError } from '../../lib/api.js';
+import { OUT, checkForm, createAuthStage, describeFailure, describeSilence, describeTable, formProgress, leavesDoubt, restingPose, safeNext } from './registration.js';
 
 describe('form progress', () => {
-  it('counts a sign-in form as complete once the email looks real and a password is typed', () => {
-    expect(signInProgress({ email: '', password: '' })).toBe(0);
-    expect(signInProgress({ email: 'ana', password: '' })).toBeCloseTo(0.2);
-    expect(signInProgress({ email: 'ana@example.org', password: '' })).toBe(0.5);
-    expect(signInProgress({ email: 'ana@example.org', password: 'long enough' })).toBe(1);
-  });
-
-  it('weights the three registration fields equally, the password by the minimum length', () => {
-    expect(registerProgress({ name: '', email: '', password: '' }, 10)).toBe(0);
-    expect(registerProgress({ name: 'Ana', email: '', password: '' }, 10)).toBeCloseTo(1 / 3);
-    expect(registerProgress({ name: 'Ana', email: 'ana@example.org', password: '12345' }, 10)).toBeCloseTo(2.5 / 3);
-    expect(registerProgress({ name: 'Ana', email: 'ana@example.org', password: '0123456789' }, 10)).toBe(1);
+  it('moves one step per finished field, not per letter', () => {
+    expect(formProgress('signin', {})).toBe(0);
+    expect(formProgress('signin', { email: 'ana' })).toBe(0);
+    expect(formProgress('signin', { email: 'ana@home.example' })).toBe(0.5);
+    expect(formProgress('signin', { email: 'ana@home.example', password: 'x' })).toBe(1);
+    expect(formProgress('register', { name: 'Ana', email: 'ana@home.example', password: 'too short' })).toBeCloseTo(2 / 3);
+    expect(formProgress('register', { name: 'Ana', email: 'ana@home.example', password: 'long enough' })).toBe(1);
   });
 });
 
-describe('resting pose', () => {
-  it('rests fully out of register on an empty form, with wet ink', () => {
-    const pose = restingPose({ mode: 'signin', phase: 'idle', progress: 0 });
-    expect(pose).toMatchObject({ x: OUT.x, y: OUT.y, angle: OUT.angle, wet: 1, printed: 1, lift: 1 });
+describe('where this device’s copy lies', () => {
+  it('comes at most half way in for a filled form, further while asking, and into line only on success', () => {
+    expect(restingPose({ phase: 'idle', progress: 0 })).toEqual(OUT);
+    expect(restingPose({ phase: 'idle', progress: 1 }).xPercent).toBeCloseTo(OUT.xPercent / 2);
+    expect(Math.abs(restingPose({ phase: 'busy', progress: 1 }).xPercent)).toBeLessThan(Math.abs(OUT.xPercent / 2));
+    expect(restingPose({ phase: 'busy', progress: 1 }).xPercent).not.toBe(0);
+    const { xPercent, yPercent, rotation } = restingPose({ phase: 'success', progress: 0.5 });
+    expect([xPercent, yPercent, rotation].map(Math.abs)).toEqual([0, 0, 0]);
   });
 
-  it('comes at most halfway in while the form is filled, further while signing in', () => {
-    const filled = restingPose({ mode: 'signin', phase: 'idle', progress: 1 });
-    const busy = restingPose({ mode: 'signin', phase: 'busy', progress: 1 });
-    expect(filled.x).toBeCloseTo(OUT.x / 2);
-    expect(Math.abs(busy.x)).toBeLessThan(Math.abs(filled.x));
-    expect(busy.x).not.toBe(0);
-  });
-
-  it('is in register with dry ink only after success', () => {
-    expect(restingPose({ mode: 'register', phase: 'success', progress: 0.3 })).toEqual({ x: 0, y: 0, angle: 0, wet: 0, printed: 1, lift: 0 });
-    expect(restingPose({ mode: 'signin', phase: 'error', progress: 1 }).lift).toBeGreaterThan(0);
-  });
-
-  it('prints a new account’s copy as the form fills', () => {
-    expect(restingPose({ mode: 'register', phase: 'idle', progress: 0 }).printed).toBeCloseTo(0.1);
-    expect(restingPose({ mode: 'register', phase: 'idle', progress: 1 }).printed).toBe(1);
-    expect(restingPose({ mode: 'signin', phase: 'idle', progress: 0 }).printed).toBe(1);
-  });
-
-  it('describes each state in words', () => {
+  it('is described in words', () => {
     expect(describeTable({ mode: 'signin', phase: 'idle' })).toBe('Not signed in on this device');
     expect(describeTable({ mode: 'register', phase: 'busy' })).toBe('Creating your account…');
     expect(describeTable({ mode: 'signin', phase: 'success' })).toBe('In step with the server');
+    expect(describeTable({ mode: 'invite', phase: 'idle', title: 'Study group' })).toBe('You haven’t joined yet');
+    expect(describeTable({ mode: 'invite', phase: 'idle', title: null })).toBeNull();
   });
 });
 
-describe('springs', () => {
-  it('settle on the target in about half a second, at any frame rate', () => {
-    for (const fps of [144, 60, 24, 8]) {
-      const spring = createSpring(0);
-      spring.target = 1;
-      for (let t = 0; t < 0.9; t += 1 / fps) stepSpring(spring, 1 / fps);
-      expect(spring.value, `${fps} fps`).toBeCloseTo(1, 2);
+describe('what is wrong with the form', () => {
+  it('names every wrong field, and nothing when it can be sent', () => {
+    expect(checkForm('register', { name: ' ', email: 'ana', password: 'short' })).toEqual({
+      name: 'Enter your name.',
+      email: 'Enter a valid email address.',
+      password: 'Use at least 10 characters.',
+    });
+    expect(checkForm('signin', { name: '', email: 'ana@home.example', password: '' })).toEqual({ password: 'Enter your password.' });
+    expect(checkForm('signin', { name: '', email: 'ana@home.example', password: 'short' })).toBeNull();
+  });
+});
+
+describe('what to say when an attempt fails', () => {
+  const server = new ApiError(500, 'internal_error', 'Something went wrong on the server.');
+
+  it('never claims to know whether an account was created when it cannot', () => {
+    for (const error of [server, new NetworkError()]) {
+      expect(leavesDoubt(error)).toBe(true);
+      expect(describeFailure('register', error).message).toContain('we don’t know whether your account was created');
     }
+    expect(describeSilence('register')).toContain('we don’t know yet whether your account was created');
+    expect(describeFailure('signin', server).message).toBe('Something went wrong on the server. Try again.');
+    expect(describeSilence('signin')).not.toContain('created');
   });
 
-  it('overshoots only slightly', () => {
-    const spring = createSpring(0);
-    spring.target = 1;
-    let peak = 0;
-    for (let i = 0; i < 240; i += 1) peak = Math.max(peak, stepSpring(spring, 1 / 120).value);
-    expect(peak).toBeGreaterThan(1);
-    expect(peak).toBeLessThan(1.08);
-    expect(springSettled(spring)).toBe(true);
-  });
-
-  it('caps a long frame so a background tab does not fling the sheet', () => {
-    const spring = createSpring(0);
-    spring.target = 1;
-    stepSpring(spring, 30);
-    expect(Number.isFinite(spring.value)).toBe(true);
-    expect(spring.value).toBeLessThan(1.1);
+  it('passes on what the server said about the form', () => {
+    expect(leavesDoubt(new ApiError(409, 'email_taken', 'x'))).toBe(false);
+    expect(describeFailure('register', new ApiError(409, 'email_taken', 'x'))).toEqual({ message: 'An account with this email already exists.', taken: true });
+    expect(describeFailure('signin', new ApiError(429, 'rate_limited', 'Too many attempts.'))).toEqual({ message: 'Too many attempts.' });
+    const invalid = new ApiError(400, 'validation_failed', 'x', { fieldErrors: { email: ['Enter a valid email address.', 'second'] } });
+    expect(describeFailure('signin', invalid)).toEqual({ fields: { email: 'Enter a valid email address.' } });
   });
 });
 
-describe('sheet layout', () => {
-  it('fits the sheets above the text on a desktop table', () => {
-    const layout = sheetLayout({ width: 760, height: 900, reserveBottom: 280 });
-    expect(layout.cy + layout.hh).toBeLessThan(900 - 280);
-    expect(layout.cy - layout.hh).toBeGreaterThan(0);
-    expect(layout.cx + layout.hw).toBeLessThan(760);
-  });
-
-  it('crops the sheets in a phone band', () => {
-    const layout = sheetLayout({ width: 360, height: 180, compact: true });
-    expect(layout.cy + layout.hh).toBeGreaterThan(180);
-    expect(layout.cy - layout.hh).toBeGreaterThan(0);
+describe('where to go after signing in', () => {
+  it('is only ever a path on this site', () => {
+    expect(safeNext('/w/abc?x=1#y')).toBe('/w/abc?x=1#y');
+    for (const bad of [null, '', 'https://evil.example', '//evil.example', '/\\evil.example', '/\t/evil.example', '\\\\evil.example', 'javascript:alert(1)']) {
+      expect(safeNext(bad), String(bad)).toBe('/');
+    }
   });
 });
 

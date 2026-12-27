@@ -15,15 +15,16 @@ const AuthContext = createContext(null);
  */
 export function AuthProvider({ children }) {
   const [state, setState] = useState(() => {
-    const last = deviceMemory.pendingSignOut() ? null : deviceMemory.lastUser();
-    return { status: 'checking', user: last };
+    const serverSignOutPending = deviceMemory.pendingSignOut();
+    return { status: 'checking', user: serverSignOutPending ? null : deviceMemory.lastUser(), serverSignOutPending };
   });
   const checking = useRef(null);
 
   const verify = useCallback(() => {
     checking.current ??= (async () => {
+      const signingOut = deviceMemory.pendingSignOut();
       try {
-        if (deviceMemory.pendingSignOut()) {
+        if (signingOut) {
           // A sign-out made while offline: end the server session now that we can.
           await api.post('/auth/logout');
           deviceMemory.setPendingSignOut(false);
@@ -33,12 +34,15 @@ export function AuthProvider({ children }) {
         setState({ status: 'signed-in', user });
       } catch (error) {
         if (error instanceof NetworkError) {
-          const last = deviceMemory.pendingSignOut() ? null : deviceMemory.lastUser();
-          setState(last ? { status: 'offline', user: last } : { status: 'signed-out', user: null, offline: true });
+          const serverSignOutPending = deviceMemory.pendingSignOut();
+          const last = serverSignOutPending ? null : deviceMemory.lastUser();
+          setState(last ? { status: 'offline', user: last } : { status: 'signed-out', user: null, offline: true, serverSignOutPending });
         } else {
           if (deviceMemory.pendingSignOut()) deviceMemory.setPendingSignOut(false);
+          // Signing out forgets the last user, so if there is one their session ended by itself
+          // (the browser drops an expired cookie, and the server then sees no session at all).
           const last = deviceMemory.lastUser();
-          setState({ status: 'signed-out', user: null, endedFor: error?.code === 'session_expired' ? last : null });
+          setState({ status: 'signed-out', user: null, endedFor: error?.status === 401 ? last : null, serverSignOutDone: signingOut });
         }
       } finally {
         checking.current = null;
@@ -52,8 +56,9 @@ export function AuthProvider({ children }) {
   }, [verify]);
 
   // Coming back online is the moment to confirm an offline session is still valid.
+  // So is it to end one that was signed out of while offline.
   const onOnline = useEffectEvent(() => {
-    if (state.status === 'offline' || (state.status === 'signed-out' && state.offline)) void verify();
+    if (state.status === 'offline' || (state.status === 'signed-out' && (state.offline || state.serverSignOutPending))) void verify();
   });
   useEffect(() => {
     const listener = () => onOnline();
@@ -73,9 +78,12 @@ export function AuthProvider({ children }) {
   /**
    * `beforeCommit` runs after the server accepts and before this tab switches to the user (which
    * remounts everything under LocalDataProvider): the sign-in page uses it to finish its moment.
+   * `signal` gives up on the request.
    */
-  const signIn = useCallback(async ({ email, password }, { beforeCommit } = {}) => {
-    const { user } = await api.post('/auth/login', { email, password });
+  const signIn = useCallback(async ({ email, password }, { beforeCommit, signal } = {}) => {
+    // Ending an earlier session clears the cookie: not after this one has been set.
+    if (deviceMemory.pendingSignOut()) await checking.current;
+    const { user } = await api.post('/auth/login', { email, password }, { signal });
     await beforeCommit?.();
     deviceMemory.setPendingSignOut(false);
     deviceMemory.setLastUser(user);
@@ -84,8 +92,9 @@ export function AuthProvider({ children }) {
     return user;
   }, []);
 
-  const register = useCallback(async ({ name, email, password }, { beforeCommit } = {}) => {
-    const { user } = await api.post('/auth/register', { name, email, password });
+  const register = useCallback(async ({ name, email, password }, { beforeCommit, signal } = {}) => {
+    if (deviceMemory.pendingSignOut()) await checking.current;
+    const { user } = await api.post('/auth/register', { name, email, password }, { signal });
     await beforeCommit?.();
     deviceMemory.setPendingSignOut(false);
     deviceMemory.setLastUser(user);

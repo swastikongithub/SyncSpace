@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CircleAlert, X } from 'lucide-react';
 import { gsap, reducedMotion, TIME, useGSAP } from './motion.js';
 
@@ -10,17 +10,29 @@ const AnnouncerContext = createContext(() => {});
  */
 function Toast({ toast, shown, onDismiss }) {
   const ref = useRef(null);
+  const place = useRef(null);
+  // A popover, shown anew for each message, lies above a dialog that is open; otherwise what went
+  // wrong in the dialog would be said behind its shade.
+  useLayoutEffect(() => {
+    if (!toast) return;
+    if (place.current.matches(':popover-open')) place.current.hidePopover();
+    place.current.showPopover();
+  }, [toast]);
   useGSAP(
     () => {
       const away = reducedMotion() ? 0 : 12;
       const hidden = Number(gsap.getProperty(ref.current, 'opacity')) === 0;
       if (shown && hidden) gsap.set(ref.current, { y: away });
-      gsap.to(ref.current, shown ? { autoAlpha: 1, y: 0, duration: TIME.panel } : { autoAlpha: 0, y: away, duration: TIME.menu });
+      gsap.to(
+        ref.current,
+        shown
+          ? { autoAlpha: 1, y: 0, duration: TIME.panel }
+          : { autoAlpha: 0, y: away, duration: TIME.menu, onComplete: () => place.current?.hidePopover() },
+      );
     },
     { dependencies: [shown] },
   );
   // A phone's on-screen keyboard covers the bottom of the window: sit above it.
-  const place = useRef(null);
   useEffect(() => {
     const viewport = window.visualViewport;
     if (!shown || !viewport) return undefined;
@@ -38,7 +50,11 @@ function Toast({ toast, shown, onDismiss }) {
   }, [shown]);
 
   return (
-    <div ref={place} className="pointer-events-none fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 flex justify-center">
+    <div
+      ref={place}
+      popover="manual"
+      className="pointer-events-none fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] top-auto m-0 w-auto justify-center overflow-visible border-0 bg-transparent p-0 text-ink [&:popover-open]:flex"
+    >
       <div
         ref={ref}
         inert={!shown}

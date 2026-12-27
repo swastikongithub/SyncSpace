@@ -310,6 +310,24 @@ test('going from one document to another leaves nothing of the first behind', as
   await expect(tray.getByRole('link', { name: 'Second document' })).toBeVisible();
 });
 
+test('what went wrong in a dialog is said above its shade; the history is as tall as its list', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  await startDocument(page, 'Shade');
+  await page.getByRole('button', { name: 'History' }).click();
+  const dialog = page.getByRole('dialog', { name: 'History' });
+  await expect(dialog.getByRole('button', { name: 'Save version' })).toBeVisible();
+  expect((await dialog.boundingBox()).height).toBeLessThan(420);
+  await page.route('**/versions', (route) => (route.request().method() === 'POST' ? route.abort() : route.continue()));
+  await dialog.getByRole('button', { name: 'Save version' }).click();
+  const message = page.locator('[popover] p');
+  await expect(message).toContainText('The version wasn’t saved');
+  // Shown after the dialog, a popover is in the layer above it.
+  await expect(page.locator('[popover]:popover-open')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Dismiss message' }).click();
+  await expect(page.locator('[popover]')).toBeHidden();
+});
+
 test('the cursor is never written under the bars at the top', async ({ page }) => {
   await startDocument(page, 'Scroll');
   for (let i = 0; i < 45; i += 1) {

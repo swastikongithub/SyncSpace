@@ -3,6 +3,55 @@
 @import '@fontsource-variable/literata/opsz-italic.css';
 @import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
 
+/* Until the two typefaces arrive, the page is set in fonts the device already has, stretched to
+   the same width and height, so nothing moves when they do. Measured against the app's own words. */
+@font-face {
+  font-family: 'Interface Fallback';
+  font-weight: 100 559;
+  src: local('Arial'), local('Liberation Sans'), local('Roboto');
+  size-adjust: 97.9%;
+  ascent-override: 100.1%;
+  descent-override: 32.7%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Interface Fallback';
+  font-weight: 560 900;
+  src: local('Arial Bold'), local('Liberation Sans Bold'), local('Roboto Bold');
+  size-adjust: 96.6%;
+  ascent-override: 101.4%;
+  descent-override: 33.1%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Writing Fallback';
+  font-weight: 100 499;
+  src: local('Georgia');
+  size-adjust: 106.5%;
+  ascent-override: 110.8%;
+  descent-override: 29.1%;
+  line-gap-override: 0%;
+}
+/* The landing page's headline (540): letters drawn for large sizes are wider. */
+@font-face {
+  font-family: 'Writing Fallback';
+  font-weight: 500 559;
+  src: local('Georgia');
+  size-adjust: 110.3%;
+  ascent-override: 107%;
+  descent-override: 28.1%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Writing Fallback';
+  font-weight: 560 900;
+  src: local('Georgia Bold');
+  size-adjust: 95.8%;
+  ascent-override: 123.2%;
+  descent-override: 32.4%;
+  line-gap-override: 0%;
+}
+
 /* ---------------------------------------------------------------------------------------
    Tokens. Named for the carbon-copy concept (see docs/design.md):
    desk = the surface around documents, sheet = the document, ink = text,
@@ -109,8 +158,8 @@
   --color-caution-wash: var(--caution-wash);
   --color-ply: var(--ply);
   --color-ply-ink: var(--ply-ink);
-  --font-ui: 'Atkinson Hyperlegible Next Variable', 'Segoe UI', system-ui, sans-serif;
-  --font-writing: 'Literata Variable', 'Iowan Old Style', Georgia, serif;
+  --font-ui: 'Atkinson Hyperlegible Next Variable', 'Interface Fallback', 'Segoe UI', system-ui, sans-serif;
+  --font-writing: 'Literata Variable', 'Writing Fallback', 'Iowan Old Style', Georgia, serif;
   --font-code: ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace;
   --shadow-sheet: var(--shadow-sheet);
   --shadow-lifted: var(--shadow-lifted);

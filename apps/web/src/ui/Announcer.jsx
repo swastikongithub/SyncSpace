@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { CircleAlert, X } from 'lucide-react';
 import { gsap, reducedMotion, TIME, useGSAP } from './motion.js';
 
@@ -19,8 +19,26 @@ function Toast({ toast, shown, onDismiss }) {
     },
     { dependencies: [shown] },
   );
+  // A phone's on-screen keyboard covers the bottom of the window: sit above it.
+  const place = useRef(null);
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!shown || !viewport) return undefined;
+    const lift = () => {
+      const covered = document.documentElement.clientHeight - viewport.offsetTop - viewport.height;
+      place.current.style.translate = covered > 40 && viewport.scale === 1 ? `0 ${-covered}px` : '';
+    };
+    lift();
+    viewport.addEventListener('resize', lift);
+    viewport.addEventListener('scroll', lift);
+    return () => {
+      viewport.removeEventListener('resize', lift);
+      viewport.removeEventListener('scroll', lift);
+    };
+  }, [shown]);
+
   return (
-    <div className="pointer-events-none fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 flex justify-center">
+    <div ref={place} className="pointer-events-none fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 flex justify-center">
       <div
         ref={ref}
         inert={!shown}

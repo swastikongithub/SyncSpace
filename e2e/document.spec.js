@@ -1,0 +1,293 @@
+// The open document: the bar, the toolbar, wet ink, collaborators' carets, and what happens to the
+// words when the document, the access or the connection goes away.
+import { expect, test } from '@playwright/test';
+import { createWorkspace, editor, expectStatus, inviteLink, newDocument, person, register, statusButton, typeAtEnd } from './helpers.js';
+
+const toolbar = (page) => page.getByRole('toolbar', { name: 'Formatting' });
+const tool = (page, name) => toolbar(page).getByRole('button', { name, exact: true });
+const wet = (page) => page.locator('.ss-prose > .ss-wet');
+
+async function startDocument(page, name, title = 'Notes') {
+  await register(page, person(name));
+  await createWorkspace(page, `${name} group`);
+  await newDocument(page);
+  await page.keyboard.type(title);
+  await page.keyboard.press('Enter');
+  await expectStatus(page, 'Stored on server');
+}
+
+/** A second person with the same document open, by a real invitation. */
+async function withColleague(browser, page, name, role = 'editor') {
+  const url = page.url();
+  const workspace = url.replace(/\/d\/.*$/, '');
+  const colleague = person(name);
+  const other = await (await browser.newContext()).newPage();
+  await register(other, colleague);
+  const link = await inviteLink(page, workspace, colleague.email, role);
+  await other.goto(link);
+  await other.getByRole('button', { name: `Join as ${role}` }).click();
+  await other.waitForURL(workspace);
+  await page.goto(url);
+  await other.goto(url);
+  await expect(editor(other)).toBeVisible();
+  return { other, colleague, workspace };
+}
+
+test('words are never taken off the screen when nothing can be kept on this device', async ({ page, context }) => {
+  // A browser that refuses storage, as some private windows do.
+  await page.addInitScript(() => {
+    IDBFactory.prototype.open = () => {
+      throw new DOMException('denied', 'SecurityError');
+    };
+  });
+  await startDocument(page, 'Unkept');
+  await page.keyboard.type('Written while connected.');
+  await expectStatus(page, 'Stored on server');
+  await context.setOffline(true);
+  await expect(page.getByRole('status').filter({ hasText: 'You’re offline.' })).toBeVisible();
+  await expect(editor(page)).toContainText('Written while connected.');
+  await typeAtEnd(page, ' And while cut off.');
+  await expect(editor(page)).toContainText('And while cut off.');
+  // Whatever else it says, it claims neither copy has them.
+  await expect(statusButton(page)).not.toHaveAccessibleName(/Stored|Saved on this device/);
+  await context.setOffline(false);
+  await expectStatus(page, 'Stored on server');
+  await expect(editor(page)).toContainText('Written while connected. And while cut off.');
+});
+
+test('wet ink stays on every unsent paragraph, dries when stored, and comes back when written in', async ({ page, context }) => {
+  await startDocument(page, 'Ink');
+  await context.setOffline(true);
+  for (const line of ['First', 'Second', 'Third']) {
+    await page.keyboard.type(line);
+    await page.keyboard.press('Enter');
+  }
+  await page.keyboard.type('Fourth');
+  await expect(wet(page)).toHaveCount(4);
+
+  // Every strength the marks are drawn at from here on, and whether writing brings one back whole.
+  await page.evaluate(() => {
+    window.strengths = [];
+    const watch = () => {
+      const drying = document.querySelector('.ss-drying');
+      if (drying) window.strengths.push(Number(getComputedStyle(drying, '::after').opacity));
+      requestAnimationFrame(watch);
+    };
+    watch();
+  });
+  await context.setOffline(false);
+  await expect(wet(page)).toHaveCount(0);
+  const strengths = await page.evaluate(() => window.strengths);
+  expect(strengths.length).toBeGreaterThan(4);
+  expect(strengths).toEqual([...strengths].sort((a, b) => b - a));
+
+  // Written in while it dries: at once as strong as ever.
+  await page.evaluate(() => {
+    window.again = null;
+    const watch = () => {
+      if (document.querySelector('.ss-drying')) {
+        document.execCommand('insertText', false, '!');
+        // The editor reads the change before the next frame is drawn.
+        requestAnimationFrame(() => {
+          const block = document.querySelector('.ss-prose > .ss-wet');
+          window.again = { drying: block.classList.contains('ss-drying'), opacity: getComputedStyle(block, '::after').opacity };
+        });
+      } else requestAnimationFrame(watch);
+    };
+    watch();
+  });
+  await page.keyboard.type('.');
+  await page.waitForFunction(() => window.again);
+  expect(await page.evaluate(() => window.again)).toEqual({ drying: false, opacity: '1' });
+  await expect(wet(page)).toHaveCount(0);
+});
+
+test('with reduced motion the ink dries without fading', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await startDocument(page, 'Plain');
+  await page.evaluate(() => {
+    window.drying = 0;
+    new MutationObserver(() => (window.drying += document.querySelectorAll('.ss-drying').length)).observe(document.body, { subtree: true, attributes: true });
+  });
+  await page.keyboard.type('Dry');
+  await expect(wet(page)).toHaveCount(1);
+  await expect(wet(page)).toHaveCount(0);
+  expect(await page.evaluate(() => window.drying)).toBe(0);
+});
+
+test('a tool that can’t be used here says why, and the toolbar follows the cursor', async ({ page }) => {
+  await startDocument(page, 'Tools', 'Plain title');
+  await page.locator('.ss-title').click();
+  await expect(tool(page, 'Bold')).toBeDisabled();
+  await expect(toolbar(page).getByLabel('Text style')).toHaveValue('title');
+  await tool(page, 'Bold').click({ force: true });
+  await expect(page.getByText('The title is plain text.').last()).toBeVisible();
+  await expect(page.locator('.ss-title strong')).toHaveCount(0);
+
+  await typeAtEnd(page, 'Outer');
+  await tool(page, 'Bulleted list').click();
+  await expect(tool(page, 'Bulleted list')).toHaveAttribute('aria-pressed', 'true');
+  await expect(toolbar(page).getByLabel('Text style')).toBeDisabled();
+  await tool(page, 'Bulleted list').click();
+  await tool(page, 'Code block').click();
+  await expect(tool(page, 'Italic')).toBeDisabled();
+  await tool(page, 'Code block').click();
+  await expect(tool(page, 'Italic')).toBeEnabled();
+  await tool(page, 'Undo').click();
+  await expect(tool(page, 'Redo')).toBeEnabled();
+});
+
+test('the toolbar works from the keyboard as one stop', async ({ page }) => {
+  await startDocument(page, 'Keys');
+  await page.keyboard.type('Word');
+  await page.keyboard.press('Alt+F10');
+  await expect(tool(page, 'Undo')).toBeFocused();
+  for (let i = 0; i < 3; i += 1) await page.keyboard.press('ArrowRight');
+  await expect(tool(page, 'Bold')).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(tool(page, 'Divider')).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(tool(page, 'Undo')).toBeFocused();
+  expect(await toolbar(page).locator('[tabindex="0"]').count()).toBe(1);
+  await page.keyboard.press('Escape');
+  await expect(editor(page)).toBeFocused();
+
+  // A link made from the keyboard leaves the cursor in the text, ready to go on.
+  await page.keyboard.press('Control+A');
+  await typeAtEnd(page, ' ');
+  await page.keyboard.press('Alt+F10');
+  for (let i = 0; i < 5; i += 1) await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  const address = page.getByLabel('Web address or email');
+  await expect(address).toBeFocused();
+  await page.keyboard.type('the map');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText(/That isn’t a web address/)).toBeVisible();
+  await address.fill('map.example/river');
+  await page.keyboard.press('Enter');
+  await expect(editor(page).getByRole('link', { name: 'map.example/river' })).toHaveAttribute('href', 'https://map.example/river');
+  await expect(editor(page)).toBeFocused();
+});
+
+test('a collaborator’s caret is named for a moment, then keeps out of the way', async ({ page, browser }) => {
+  await startDocument(page, 'Host');
+  await page.keyboard.type('A line above.');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('A line below.');
+  await expectStatus(page, 'Stored on server');
+  const { other, colleague } = await withColleague(browser, page, 'Guest');
+  await typeAtEnd(other, ' Theirs.');
+  const label = page.locator('.ss-caret__label');
+  await expect(label).toHaveText(colleague.name);
+  await expect(label).toBeVisible();
+  await expect(label).toBeHidden();
+  await expect(page.locator('.ss-caret')).toHaveCount(1);
+  // Pointing at the tab says whose it is.
+  const caret = await page.locator('.ss-caret').boundingBox();
+  await page.mouse.move(caret.x, caret.y - 1);
+  await expect(label).toBeVisible();
+  await page.mouse.move(5, 5);
+  await expect(label).toBeHidden();
+  await other.context().close();
+});
+
+test('a viewer’s sheet doesn’t move while it opens; a role taken away while writing leaves the words', async ({ page, browser }) => {
+  await startDocument(page, 'Head');
+  await page.keyboard.type('Shared words.');
+  await expectStatus(page, 'Stored on server');
+  const { other, colleague, workspace } = await withColleague(browser, page, 'Member');
+  await typeAtEnd(other, ' Mine too.');
+  await expectStatus(other, 'Stored on server');
+  const top = () => editor(other).evaluate((element) => element.getBoundingClientRect().top);
+  const before = await top();
+  const url = page.url();
+  await page.goto(`${workspace}/members`);
+  await page.getByLabel(`Role for ${colleague.name}`).selectOption('viewer');
+  await expect(other.getByText('You’re a viewer in this workspace')).toBeVisible();
+  await expect(editor(other)).toHaveAttribute('contenteditable', 'false');
+  expect(await top()).toBe(before);
+
+  await other.addInitScript(() => {
+    window.shift = 0;
+    new PerformanceObserver((list) => list.getEntries().forEach((entry) => (window.shift += entry.value))).observe({ type: 'layout-shift', buffered: true });
+  });
+  await other.goto(url);
+  await expect(editor(other)).toContainText('Mine too.');
+  await expect(other.getByText('You’re a viewer in this workspace')).toBeVisible();
+  expect(await top()).toBe(before);
+  await other.context().close();
+});
+
+test('moved to the trash while someone has unsent words: they are told, and nothing is lost', async ({ page, browser }) => {
+  await startDocument(page, 'Keeper');
+  await page.keyboard.type('Common ground.');
+  await expectStatus(page, 'Stored on server');
+  const { other } = await withColleague(browser, page, 'Late');
+  await expectStatus(other, 'Stored on server');
+  await other.context().setOffline(true);
+  await typeAtEnd(other, ' Unsent.');
+  await expectStatus(other, 'Saved on this device only');
+
+  await page.getByRole('button', { name: 'Document actions' }).click();
+  await page.getByRole('menuitem', { name: 'Move to trash…' }).click();
+  await page.getByRole('button', { name: 'Move to trash', exact: true }).click();
+  await expect(page.getByText('Moved to the trash.').last()).toBeVisible();
+
+  await other.context().setOffline(false);
+  await expect(other.getByRole('heading', { name: 'This document is in the trash' })).toBeVisible();
+  await expect(other.getByText('This device still has 8 edits the server never received.')).toBeVisible();
+  await other.getByRole('button', { name: 'Restore from trash' }).click();
+  await expect(editor(other)).toContainText('Common ground. Unsent.');
+  await expectStatus(other, 'Stored on server');
+  await other.context().close();
+});
+
+test('the bar holds any title, and names the document as it is now', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await startDocument(page, 'Titles', 'خطة العمل');
+  const bar = page.locator('[data-doc-bar-title]');
+  await expect(bar).toHaveText('خطة العمل');
+  const right = (selector) =>
+    page.locator(selector).evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const text = range.getBoundingClientRect();
+      const box = element.getBoundingClientRect();
+      return box.right - text.right < 2 && text.left - box.left > 20;
+    });
+  expect(await right('.ss-title'), 'a right-to-left title starts on the right').toBe(true);
+  await page.reload();
+  await expect(bar).toHaveText('خطة العمل');
+
+  for (const title of ['Unbreakablenamewithoutanyspaceswhatsoever'.repeat(5), 'A', '']) {
+    await page.locator('.ss-title').click();
+    await page.keyboard.press('Home');
+    await page.keyboard.press('Shift+End');
+    await page.keyboard.press('Control+Shift+ArrowUp');
+    await page.locator('.ss-title').selectText();
+    if (title) await page.keyboard.insertText(title);
+    else await page.keyboard.press('Backspace');
+    await expect(bar).toHaveText(title || 'Untitled');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  }
+  // Status, history and more are all still there to press.
+  for (const name of [/^Sync status/, 'History', 'Document actions']) {
+    const box = await page.getByRole('button', { name }).boundingBox();
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.x + box.width).toBeLessThanOrEqual(360);
+  }
+});
+
+test('the cursor is never written under the bars at the top', async ({ page }) => {
+  await startDocument(page, 'Scroll');
+  for (let i = 0; i < 45; i += 1) {
+    await page.keyboard.insertText(`Line ${i}`);
+    await page.keyboard.press('Enter');
+  }
+  for (let i = 0; i < 30; i += 1) await page.keyboard.press('ArrowUp');
+  const gap = await page.evaluate(() => {
+    const caret = getSelection().getRangeAt(0).getBoundingClientRect();
+    return caret.top - document.querySelector('[data-doc-bar]').getBoundingClientRect().bottom;
+  });
+  expect(gap).toBeGreaterThan(0);
+});

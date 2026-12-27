@@ -1,11 +1,16 @@
 import { useEffect, useState } from 'react';
 
-/** False at first, true once `ms` have passed: what arrives sooner never shows a waiting state. */
-export function useAfter(ms) {
-  const [passed, setPassed] = useState(false);
+/** True once `on` has lasted `ms`: what is over sooner never shows that it was waiting. */
+export function useLasting(on, ms) {
+  const [lasted, setLasted] = useState(false);
+  if (!on && lasted) setLasted(false);
   useEffect(() => {
-    const timer = setTimeout(() => setPassed(true), ms);
+    if (!on) return undefined;
+    const timer = setTimeout(() => setLasted(true), ms);
     return () => clearTimeout(timer);
-  }, [ms]);
-  return passed;
+  }, [on, ms]);
+  return on && lasted;
 }
+
+/** The same, counted from when the component appeared. */
+export const useAfter = (ms) => useLasting(true, ms);

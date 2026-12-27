@@ -4,7 +4,7 @@ import { can } from '@syncspace/shared/roles';
 import { api, NetworkError } from '../../lib/api.js';
 import { invalidate } from '../../lib/resource.js';
 import { clockTime } from '../../lib/time.js';
-import { useAfter } from '../../lib/use-after.js';
+import { useAfter, useLasting } from '../../lib/use-after.js';
 import { useAnnounce } from '../../ui/Announcer.jsx';
 import { Button } from '../../ui/Button.jsx';
 import { plyClass } from '../../ui/Ply.jsx';
@@ -23,13 +23,13 @@ function VersionRow({ version, selected, onSelect }) {
         data-version={version.id}
         onClick={onSelect}
         aria-current={selected ? 'true' : undefined}
-        className={`flex w-full items-start gap-2 rounded-md px-2 py-2.5 text-left ${selected ? 'bg-carbon-wash' : 'hover:bg-ink/5 active:bg-ink/10'}`}
+        className={`flex w-full flex-wrap items-start gap-2 rounded-md px-2 py-2.5 text-left ${selected ? 'bg-carbon-wash' : 'hover:bg-ink/5 active:bg-ink/10'}`}
       >
         <span
           aria-hidden="true"
           className={`mt-0.5 h-5 w-4 flex-none rounded-sheet border ${by ? `border-ply-ink/45 bg-ply ${plyClass(by.ply)}` : 'border-rule-strong bg-desk-raised'}`}
         />
-        <span className="min-w-0 flex-1">
+        <span className="w-0 min-w-[min(8rem,75%)] flex-1">
           <span className={`block [overflow-wrap:anywhere] ${named ? 'font-writing' : ''} ${version.kind === 'auto' ? '' : 'font-semibold'}`}>{title}</span>
           <span className="block text-sm text-graphite [overflow-wrap:anywhere]">
             {/* Isolated, so a name written right to left doesn't pull the number into itself. */}
@@ -70,6 +70,7 @@ function SaveVersion({ docId, online }) {
   const announce = useAnnounce();
   const [label, setLabel] = useState('');
   const [saving, setSaving] = useState(false);
+  const slow = useLasting(saving, 400);
 
   async function save(event) {
     event.preventDefault();
@@ -92,7 +93,7 @@ function SaveVersion({ docId, online }) {
       <label htmlFor="version-label" className="text-sm font-semibold">
         Name this version <span className="font-normal text-graphite">(optional)</span>
       </label>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <input
           id="version-label"
           value={label}
@@ -101,9 +102,9 @@ function SaveVersion({ docId, online }) {
           autoComplete="off"
           placeholder="e.g. Sent to tutor"
           aria-describedby={online ? undefined : 'version-offline'}
-          className="h-11 min-w-0 flex-1 rounded-md border border-rule-strong bg-sheet px-3 text-base placeholder:text-graphite hover:border-ink focus-visible:border-carbon sm:h-10"
+          className="h-11 w-0 min-w-[7rem] flex-1 rounded-md border border-rule-strong bg-sheet px-3 text-base placeholder:text-graphite hover:border-ink focus-visible:border-carbon sm:h-10"
         />
-        <Button type="submit" size="sm" busy={saving} disabled={!online}>
+        <Button type="submit" size="sm" busy={slow} disabled={!online}>
           Save version
         </Button>
       </div>

@@ -3,6 +3,7 @@ import { can } from '@syncspace/shared/roles';
 import { VersionPreview } from '../../editor/VersionPreview.jsx';
 import { api, ApiError } from '../../lib/api.js';
 import { invalidate } from '../../lib/resource.js';
+import { useLasting } from '../../lib/use-after.js';
 import { useAnnounce } from '../../ui/Announcer.jsx';
 import { Button } from '../../ui/Button.jsx';
 import { Dialog } from '../../ui/Dialog.jsx';
@@ -21,6 +22,7 @@ export function VersionViewer({ docId, version, role, online, onClose }) {
   const [attempt, setAttempt] = useState(0);
   const [confirming, setConfirming] = useState(false);
   const [restoring, setRestoring] = useState(false);
+  const slow = useLasting(restoring, 400);
   const root = useRef(null);
   const heading = useRef(null);
   const { title, named, detail } = describeVersion(version);
@@ -66,6 +68,7 @@ export function VersionViewer({ docId, version, role, online, onClose }) {
   }
 
   async function restore() {
+    if (restoring) return;
     setRestoring(true);
     try {
       await api.post(`/documents/${docId}/versions/${version.id}/restore`);
@@ -86,7 +89,7 @@ export function VersionViewer({ docId, version, role, online, onClose }) {
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !confirming) close();
       }}
-      className="mx-auto mt-3 max-w-[46rem] scroll-mt-[7.75rem] rounded-sheet bg-desk-raised shadow-sheet sm:scroll-mt-[7.25rem]"
+      className="mx-auto mt-3 max-w-[46rem] scroll-mt-[calc(8.75rem+1px)] rounded-sheet bg-desk-raised shadow-sheet sm:scroll-mt-[calc(8.25rem+1px)]"
     >
       {/* It stays below the document bar while the version scrolls, unless the window is too low for that. */}
       <div className="z-[5] flex flex-col gap-3 rounded-t-sheet border border-carbon/40 bg-carbon-wash px-4 py-3 sm:flex-row sm:items-center sm:gap-5 sm:px-5 [@media(min-height:32rem)]:sticky [@media(min-height:32rem)]:top-[calc(7rem+1px)] sm:[@media(min-height:32rem)]:top-[calc(6.5rem+1px)]">
@@ -100,8 +103,8 @@ export function VersionViewer({ docId, version, role, online, onClose }) {
           {canRestore && !online && <p className="text-sm">Restoring it needs a connection.</p>}
           {!canRestore && <p className="text-sm">An editor can restore it.</p>}
         </div>
-        <div className="flex flex-none gap-2">
-          <Button size="sm" onClick={close} className="max-sm:flex-auto">
+        <div className="flex flex-wrap gap-2 sm:flex-none">
+          <Button size="sm" onClick={close} className="max-sm:h-auto max-sm:min-h-11 max-sm:flex-auto max-sm:whitespace-normal">
             Back to the document
           </Button>
           {canRestore && (
@@ -144,7 +147,7 @@ export function VersionViewer({ docId, version, role, online, onClose }) {
           <Button variant="quiet" onClick={() => setConfirming(false)}>
             Cancel
           </Button>
-          <Button variant="primary" onClick={restore} busy={restoring}>
+          <Button variant="primary" onClick={restore} busy={slow}>
             Restore version
           </Button>
         </div>

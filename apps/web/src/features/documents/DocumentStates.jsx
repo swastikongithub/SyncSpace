@@ -50,7 +50,7 @@ export function SheetLines({ label }) {
           </div>
         </div>
       )}
-      <p role="status" className="mt-8 text-graphite">
+      <p role="status" className="pt-8 text-graphite">
         {long && 'This is taking longer than usual. It opens by itself as soon as the server answers.'}
       </p>
     </div>

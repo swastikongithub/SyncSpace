@@ -8,11 +8,11 @@ import { PlyChip } from '../../ui/Ply.jsx';
 
 const TONE_TEXT = { away: 'text-caution', error: 'text-correction', none: 'text-caution' };
 
-/** Where one copy stands: whose it is, then how it is. The same two lines for every copy. */
+/** Where one copy stands: whose it is, in full, then how it is. The same two lines for every copy. */
 function Standing({ who, children, tone, detail }) {
   return (
     <li>
-      <div className="flex min-w-0 items-center gap-2 font-semibold">{who}</div>
+      <div className="flex min-w-0 items-center gap-2 font-semibold [&_.truncate]:whitespace-normal [&_.truncate]:[overflow-wrap:anywhere]">{who}</div>
       <p className={`pl-6 text-sm tabular-nums ${TONE_TEXT[tone] ?? 'text-graphite'}`}>{children}</p>
       {detail && <p className="pl-6 text-sm text-graphite">{detail}</p>}
     </li>
@@ -56,9 +56,9 @@ export function CopiesPanel({ summary: given, state, people: present, slipped, d
         <h2 id="copies-heading" tabIndex={-1} className="text-sm font-bold text-graphite [dialog_&]:sr-only">
           Copies of this document
         </h2>
-        <div className="flex min-h-[7.5rem] items-start gap-5">
+        <div className="flex min-h-[7.5rem] flex-wrap items-start gap-x-5 gap-y-3">
           <Pile people={people} reachable={summary.connected} slipped={slipped} blank={!hasOpened(state)} />
-          <div className="min-w-0 flex-1">
+          <div className="min-w-[min(9rem,100%)] flex-1">
             <p className="-mt-1 text-lg font-bold tabular-nums [overflow-wrap:anywhere]">{title}</p>
             <p className="mt-1 text-sm text-graphite">{detail}</p>
             {slipped && (
@@ -98,7 +98,7 @@ export function CopiesPanel({ summary: given, state, people: present, slipped, d
 
       {diagnostics && (
         <details className="group text-sm">
-          <summary className="-my-1 flex w-fit list-none items-center gap-1 rounded-md py-2 text-graphite hover:text-ink [&::-webkit-details-marker]:hidden">
+          <summary className="-my-2 flex min-h-11 w-fit list-none items-center gap-1 rounded-md text-graphite hover:text-ink [&::-webkit-details-marker]:hidden">
             <ChevronRight aria-hidden="true" size={16} className="group-open:rotate-90" />
             Connection details
           </summary>

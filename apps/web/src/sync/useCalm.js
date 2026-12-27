@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useLasting } from '../lib/use-after.js';
 import { SAVING, SENDING } from './status.js';
 
 /** How long writing must have been stored and quiet before the words say so. */
@@ -17,18 +18,6 @@ function useLinger(on, through = false) {
     return () => clearTimeout(timer);
   }, [on, kept]);
   return on || kept;
-}
-
-/** True once `on` has lasted `ms`. */
-function useLasting(on, ms) {
-  const [lasted, setLasted] = useState(false);
-  if (!on && lasted) setLasted(false);
-  useEffect(() => {
-    if (!on) return undefined;
-    const timer = setTimeout(() => setLasted(true), ms);
-    return () => clearTimeout(timer);
-  }, [on, ms]);
-  return on && lasted;
 }
 
 const wordsOf = (summary) => summary && [summary.headline, summary.verdict.title, summary.verdict.detail, summary.server.label].join('|');

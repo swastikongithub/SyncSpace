@@ -148,7 +148,7 @@ export function describeSync(state, { hasStorage = true, now = Date.now() } = {}
           : state.connection === 'offline'
             ? `${one ? 'It goes' : 'They go'} to the server when you’re back online.`
             : `${one ? 'It goes' : 'They go'} to the server as soon as it answers.`;
-      if (failing) return { title: 'This device couldn’t save the latest edits', detail: `Keep this tab open: they may be nowhere else. ${sending ? '' : why}`.trim() };
+      if (failing) return { title: 'This device couldn’t save the latest edits', detail: sending ? 'They’re on their way to the server. Keep this tab open until it has them.' : `Keep this tab open: they may be nowhere else. ${why}` };
       const title = `${counted(pending, 'edit is', 'edits are')} only ${hasStorage ? 'on this device' : 'in this tab'}`;
       return { title, detail: hasStorage ? why : `Keep this tab open. ${why}` };
     }

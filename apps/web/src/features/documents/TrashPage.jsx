@@ -45,7 +45,7 @@ export function TrashPage() {
       {trash.data?.length === 0 && <p className="rounded-lg border border-dashed border-rule-strong/60 px-6 py-8 text-center text-graphite">The trash is empty.</p>}
       <ul className="flex flex-col gap-2">
         {trash.data?.map((document) => (
-          <li key={document.id} className="flex flex-col gap-3 rounded-md bg-sheet px-5 py-4 shadow-sheet sm:flex-row sm:items-center">
+          <li key={document.id} className="flex flex-col gap-3 rounded-sheet bg-sheet px-5 py-4 shadow-sheet sm:flex-row sm:items-center">
             <div className="min-w-0 flex-1">
               <p className="truncate font-writing text-lg font-[620]">{document.title || 'Untitled'}</p>
               <p className="text-sm text-graphite">Moved to the trash {timeAgo(document.deletedAt)}</p>

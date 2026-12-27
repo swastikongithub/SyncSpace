@@ -89,7 +89,10 @@ export function describeSync(state, { hasStorage = true, now = Date.now() } = {}
   else if (state.connection === 'offline') headline = 'Offline';
   else headline = 'Reconnecting…';
 
-  return { device, server, mark, headline, pending, connected, fault };
+  // Unsent changes with nowhere to keep them are at risk; everything else is held somewhere.
+  const safe = pending === 0 || (hasStorage && device.tone !== 'error');
+
+  return { device, server, mark, headline, pending, connected, fault, safe };
 }
 
 function secondsAgo(at, now) {

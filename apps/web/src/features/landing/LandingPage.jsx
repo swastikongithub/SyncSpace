@@ -74,7 +74,7 @@ function Header() {
           <a href="#try">Try it</a>
         </nav>
         <div className="ss-landing-actions">
-          <ThemeMenu />
+          <ThemeMenu className="ss-landing-theme" />
           <Link to="/signin" className="ss-landing-signin">
             Sign in
           </Link>
@@ -122,6 +122,9 @@ function Footer() {
           <a href="#how">How it works</a>
           <a href={REPOSITORY}>Source code on GitHub</a>
         </nav>
+        <div className="ss-footer-theme">
+          <ThemeMenu side="top" align="start" />
+        </div>
         <Colophon />
       </div>
     </footer>

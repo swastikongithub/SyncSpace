@@ -13,7 +13,7 @@ export function RootLayout() {
     <>
       <a
         href="#main"
-        className="sr-only z-50 rounded-md bg-sheet px-4 py-2 font-semibold text-ink shadow-sheet focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
+        className="sr-only z-50 rounded-sheet bg-sheet px-4 py-2 font-semibold text-ink shadow-sheet focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
       >
         Skip to content
       </a>
@@ -31,7 +31,7 @@ export function DeskMessage({ title, children, action }) {
     <main id="main" className="grid min-h-dvh place-items-center bg-desk px-5 py-10">
       <div className="flex w-full max-w-md flex-col items-start gap-5">
         <Brand />
-        <div className="w-full rounded-lg bg-sheet p-6 shadow-sheet">
+        <div className="w-full rounded-sheet bg-sheet p-6 shadow-sheet">
           <h1 className="text-xl font-bold">{title}</h1>
           {children && <div className="mt-2 text-graphite">{children}</div>}
           {action && <div className="mt-5 flex flex-wrap gap-2">{action}</div>}

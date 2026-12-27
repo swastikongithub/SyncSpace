@@ -1,5 +1,5 @@
-import { HardDrive, Server } from 'lucide-react';
-import { RegistrationMark } from '../../ui/RegistrationMark.jsx';
+import { ChevronRight } from 'lucide-react';
+import { Pile } from '../../ui/Pile.jsx';
 import { PlyChip } from '../../ui/Ply.jsx';
 
 const TONE_TEXT = {
@@ -10,18 +10,13 @@ const TONE_TEXT = {
   none: 'text-caution',
 };
 
-function Replica({ icon: Icon, name, label, detail, tone, offset }) {
+/** Where one copy stands. The second line keeps its height, so nothing below moves as you type. */
+function Replica({ name, label, detail, tone }) {
   return (
-    <li
-      className="ss-plate relative rounded-md border border-rule bg-sheet px-4 py-3"
-      style={{ transform: offset ? 'translate(6px, -4px)' : 'none', borderLeft: `4px solid ${offset ? 'var(--wet)' : 'var(--rule-strong)'}` }}
-    >
-      <div className="flex items-center gap-2 text-sm font-bold text-graphite">
-        <Icon aria-hidden="true" size={15} />
-        {name}
-      </div>
-      <p className={`mt-0.5 font-semibold ${TONE_TEXT[tone] ?? 'text-ink'}`}>{label}</p>
-      {detail && <p className="mt-0.5 text-sm leading-snug text-graphite">{detail}</p>}
+    <li>
+      <p className="text-sm text-graphite">{name}</p>
+      <p className={`font-semibold ${TONE_TEXT[tone] ?? 'text-ink'}`}>{label}</p>
+      <p className="min-h-[2.9em] text-sm text-graphite">{detail}</p>
     </li>
   );
 }
@@ -30,26 +25,20 @@ export function CopiesPanel({ summary, state, people, diagnostics = true }) {
   return (
     <div className="flex flex-col gap-6">
       <section aria-labelledby="copies-heading" className="flex flex-col gap-3">
-        <div className="flex items-center gap-2.5">
-          <RegistrationMark state={summary.mark} size={24} />
-          <h2 id="copies-heading" className="text-base font-bold">
+        <div className="flex items-center gap-4">
+          <Pile people={people} reachable={summary.connected} unsent={summary.pending > 0} />
+          <h2 id="copies-heading" tabIndex={-1} className="text-lg font-bold">
             Copies of this document
           </h2>
         </div>
-        <ul className="flex flex-col gap-2.5">
-          <Replica icon={HardDrive} name="This device" {...summary.device} offset={summary.pending > 0} />
-          <Replica icon={Server} name="Server" {...summary.server} />
+        <ul className="flex flex-col gap-1.5">
+          <Replica name="This device" {...summary.device} />
+          <Replica name="Server" {...summary.server} />
         </ul>
-        {summary.pending > 0 && (
-          <p className="text-sm text-graphite">
-            Paragraphs marked with a <span className="mx-0.5 inline-block h-3.5 w-1 translate-y-0.5 rounded-full bg-wet" aria-hidden="true" /> carbon line
-            have edits the server hasn’t confirmed yet.
-          </p>
-        )}
       </section>
 
       <section aria-labelledby="present-heading" className="flex flex-col gap-3">
-        <h2 id="present-heading" className="text-base font-bold">
+        <h2 id="present-heading" className="text-lg font-bold">
           Here now
         </h2>
         {people.length === 0 ? (
@@ -70,9 +59,19 @@ export function CopiesPanel({ summary, state, people, diagnostics = true }) {
         )}
       </section>
 
+      {summary.pending > 0 && (
+        <p className="text-sm text-graphite">
+          Paragraphs marked with a <span className="mx-0.5 inline-block h-3.5 w-1 translate-y-0.5 rounded-full bg-wet" aria-hidden="true" /> violet line
+          have edits the server hasn’t confirmed yet.
+        </p>
+      )}
+
       {diagnostics && (
-        <details className="rounded-md border border-rule px-4 py-2 text-sm">
-          <summary className="py-1 font-semibold text-graphite">Connection details</summary>
+        <details className="group text-sm">
+          <summary className="flex w-fit list-none items-center gap-1 rounded-md py-1 text-graphite hover:text-ink [&::-webkit-details-marker]:hidden">
+            <ChevronRight aria-hidden="true" size={16} className="group-open:rotate-90" />
+            Connection details
+          </summary>
           <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 pb-2">
             <dt className="text-graphite">Connection</dt>
             <dd>{state.connection}</dd>

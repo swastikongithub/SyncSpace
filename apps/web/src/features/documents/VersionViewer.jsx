@@ -69,7 +69,7 @@ export function VersionViewer({ docId, version, role, online, onClose }) {
           </Button>
         </div>
       </div>
-      <div className="rounded-b-md bg-sheet px-6 py-10 shadow-sheet sm:px-14">
+      <div className="rounded-b-sheet bg-sheet px-6 py-10 shadow-sheet sm:px-14">
         {error && (
           <p role="alert" className="font-semibold text-correction">
             {error instanceof ApiError ? error.message : 'This version can only be opened while you’re online.'}

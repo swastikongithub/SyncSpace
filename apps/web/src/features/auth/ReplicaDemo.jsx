@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { createReplicaNetwork } from '../../lib/replica-network.js';
 import { useAnnounce } from '../../ui/Announcer.jsx';
+import { useRegister } from '../../ui/motion.js';
 
 export const DEMO_SEED = 'Lab meeting moved to Thursday. Bring the results.';
 
@@ -74,7 +75,7 @@ function ReplicaText({ ytext, label, readOnly, id }) {
         onChange={onChange}
         readOnly={readOnly}
         rows={3}
-        className={`w-full resize-none rounded-md bg-transparent p-0 font-writing text-[1rem] leading-relaxed text-ink outline-none ${
+        className={`w-full resize-none rounded-md bg-transparent p-0 font-writing text-base leading-relaxed text-ink outline-none ${
           readOnly ? 'cursor-default' : ''
         }`}
       />
@@ -83,11 +84,9 @@ function ReplicaText({ ytext, label, readOnly, id }) {
 }
 
 function Sheet({ title, status, tone, offset, children, footer }) {
+  const sheet = useRegister(offset ? 10 : 0, offset ? -6 : 0);
   return (
-    <div
-      className="ss-plate relative rounded-md border border-rule bg-sheet p-4 shadow-sheet"
-      style={{ transform: offset ? 'translate(10px, -6px) rotate(-0.6deg)' : 'none' }}
-    >
+    <div ref={sheet} className="relative rounded-sheet bg-sheet p-4 shadow-sheet">
       <div className="mb-2 flex items-baseline justify-between gap-3">
         <p className="font-bold">{title}</p>
         <p className={`text-right text-sm ${tone === 'wet' ? 'font-semibold text-carbon' : 'text-graphite'}`}>{status}</p>

@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Search } from 'lucide-react';
 import { useLocalData } from '../../app/local-data.jsx';
@@ -21,6 +21,7 @@ function SearchPanel({ onClose, workspaceId }) {
   const [result, setResult] = useState({ query: '', status: 'idle', items: [], offline: false });
   const [active, setActive] = useState(0);
   const listId = useId();
+  const list = useRef(null);
   const text = query.trim();
 
   useEffect(() => {
@@ -58,6 +59,11 @@ function SearchPanel({ onClose, workspaceId }) {
     navigate(`/w/${item.workspaceId}/d/${item.id}`);
   }
 
+  // Moving through the results with the arrow keys keeps the chosen one in view.
+  useEffect(() => {
+    list.current?.children[active]?.scrollIntoView({ block: 'nearest' });
+  }, [active]);
+
   function onKeyDown(event) {
     if (event.key === 'ArrowDown') {
       event.preventDefault();
@@ -76,7 +82,7 @@ function SearchPanel({ onClose, workspaceId }) {
       <div className="relative">
         <Search aria-hidden="true" size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-graphite" />
         <input
-          autoFocus
+          data-autofocus
           role="combobox"
           aria-expanded={items.length > 0}
           aria-controls={listId}
@@ -89,7 +95,7 @@ function SearchPanel({ onClose, workspaceId }) {
           }}
           onKeyDown={onKeyDown}
           placeholder="Search titles and text in your workspaces"
-          className="h-12 w-full rounded-md border border-rule-strong bg-sheet pl-10 pr-3 text-base"
+          className="h-12 w-full rounded-md border border-rule-strong bg-sheet pl-10 pr-3 text-base placeholder:text-graphite"
         />
       </div>
       <p className="text-sm text-graphite" aria-live="polite">
@@ -99,7 +105,7 @@ function SearchPanel({ onClose, workspaceId }) {
         {current.status === 'done' && items.length === 0 && `No documents match “${text}”.`}
         {current.status === 'error' && current.message}
       </p>
-      <ul id={listId} role="listbox" aria-label="Results" className="flex max-h-[50dvh] flex-col gap-1 overflow-y-auto">
+      <ul ref={list} id={listId} role="listbox" aria-label="Results" className="flex max-h-[50dvh] flex-col gap-1 overflow-y-auto">
         {items.map((item, index) => (
           <li
             key={item.id}
@@ -108,7 +114,7 @@ function SearchPanel({ onClose, workspaceId }) {
             aria-selected={index === active}
             onClick={() => go(item)}
             onMouseEnter={() => setActive(index)}
-            className={`cursor-pointer rounded-md px-3 py-2.5 ${index === active ? 'bg-carbon-wash' : ''}`}
+            className={`cursor-pointer rounded-md px-3 py-2.5 ${index === active ? 'bg-carbon-wash outline-2 -outline-offset-2 outline-carbon' : ''}`}
           >
             <p className="font-writing font-[620]">{item.title || 'Untitled'}</p>
             {item.snippet && <p className="line-clamp-2 text-sm text-graphite">{item.snippet}</p>}
@@ -121,9 +127,9 @@ function SearchPanel({ onClose, workspaceId }) {
 }
 
 /** Search across every workspace you belong to; falls back to titles saved on this device offline. */
-export function SearchDialog({ open, onClose, workspaceId }) {
+export function SearchDialog({ open, instant, onClose, workspaceId }) {
   return (
-    <Dialog open={open} onClose={onClose} title="Search documents" size="lg">
+    <Dialog open={open} onClose={onClose} title="Search documents" size="lg" placement="top" instant={instant}>
       <SearchPanel onClose={onClose} workspaceId={workspaceId} />
     </Dialog>
   );

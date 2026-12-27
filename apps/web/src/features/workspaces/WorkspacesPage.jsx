@@ -48,7 +48,7 @@ function CreateWorkspaceForm({ autoFocus }) {
           {error instanceof NetworkError ? 'Creating a workspace needs a connection.' : error.message}
         </p>
       )}
-      <Button type="submit" variant="primary" disabled={busy || !name.trim()} className="self-start">
+      <Button type="submit" variant="primary" busy={busy} className="self-start">
         {busy ? 'Creating…' : 'Create workspace'}
       </Button>
     </form>
@@ -82,8 +82,8 @@ export function WorkspacesPage() {
           <ThemeMenu />
         </div>
         {list.length === 0 && !creating ? (
-          <section className="rounded-lg bg-sheet p-6 shadow-sheet sm:p-8">
-            <h1 className="font-writing text-[1.9rem] font-[620] leading-tight">Start a workspace, {user.name.split(' ')[0]}</h1>
+          <section className="rounded-sheet bg-sheet p-6 shadow-sheet sm:p-8">
+            <h1 className="font-writing text-3xl font-[620] leading-tight">Start a workspace, {user.name.split(' ')[0]}</h1>
             <p className="mt-2 max-w-prose text-graphite">
               A workspace holds documents and the people you write them with. You can invite others once it exists.
             </p>
@@ -101,7 +101,7 @@ export function WorkspacesPage() {
               <ul className="mt-4 flex flex-col gap-2">
                 {list.map((workspace) => (
                   <li key={workspace.id}>
-                    <Link to={`/w/${workspace.id}`} className="flex items-center justify-between gap-4 rounded-lg bg-sheet px-5 py-4 shadow-sheet hover:outline hover:outline-2 hover:outline-carbon/40">
+                    <Link to={`/w/${workspace.id}`} className="flex items-center justify-between gap-4 rounded-sheet bg-sheet px-5 py-4 shadow-sheet hover:outline hover:outline-2 hover:outline-carbon/40">
                       <span className="min-w-0">
                         <span className="block truncate text-lg font-bold">{workspace.name}</span>
                         <span className="block text-sm text-graphite">

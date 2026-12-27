@@ -37,17 +37,17 @@ function DocumentIndex({ workspaceId, documents, local, online }) {
           <li key={document.id}>
             <Link
               to={`/w/${workspaceId}/d/${document.id}`}
-              className={`group relative block rounded-md bg-sheet px-5 py-4 shadow-sheet transition-[outline-color] hover:outline hover:outline-2 hover:outline-carbon/35 ${
+              className={`group relative block rounded-sheet bg-sheet px-5 py-4 shadow-sheet transition-[outline-color] hover:outline hover:outline-2 hover:outline-carbon/35 ${
                 unavailable ? 'opacity-70' : ''
               }`}
             >
               <div className="flex items-start justify-between gap-4">
-                <h3 className="min-w-0 font-writing text-[1.2rem] font-[620] leading-snug">
+                <h3 className="min-w-0 font-writing text-lg font-[620] leading-snug">
                   {document.pinned && <Pin aria-label="Pinned" size={15} className="mr-1.5 inline -translate-y-0.5 text-graphite" />}
                   {document.title || <span className="text-graphite">Untitled</span>}
                 </h3>
               </div>
-              {document.excerpt && <p className="mt-1 line-clamp-2 max-w-prose text-[0.95rem] leading-relaxed text-graphite">{document.excerpt}</p>}
+              {document.excerpt && <p className="mt-1 line-clamp-2 max-w-prose text-base leading-relaxed text-graphite">{document.excerpt}</p>}
               <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-graphite">
                 <span>
                   {document.lastEditedBy ? `Edited by ${document.lastEditedBy.name} ${timeAgo(document.lastEditedAt)}` : `Created ${timeAgo(document.createdAt)}`}
@@ -112,11 +112,11 @@ export function WorkspaceHome() {
   const list = documents.data ?? [];
 
   return (
-    <main id="main" className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-8 sm:px-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
+    <main id="main" className="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)] gap-10 px-4 py-8 sm:px-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
       <section aria-labelledby="workspace-title" className="flex min-w-0 flex-col gap-5">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0">
-            <h1 id="workspace-title" className="font-writing text-[2rem] font-[620] leading-tight tracking-[-0.01em]">
+            <h1 id="workspace-title" className="font-writing text-3xl font-[620] leading-tight tracking-[-0.01em]">
               {workspace.name}
             </h1>
             <p className="mt-1 text-graphite">

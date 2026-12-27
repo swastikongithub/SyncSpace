@@ -81,7 +81,7 @@ export function HistoryPanel({ docId, role, selectedId, onSelect, onClose, onlin
               placeholder="e.g. Sent to tutor"
               className="h-10 min-w-0 flex-1 rounded-md border border-rule-strong bg-sheet px-3 text-sm"
             />
-            <Button type="submit" size="sm" variant="primary" disabled={saving || !online} className="h-10">
+            <Button type="submit" size="sm" variant="primary" busy={saving} disabled={!online}>
               {saving ? 'Saving…' : 'Save version'}
             </Button>
           </div>

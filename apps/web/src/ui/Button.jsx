@@ -1,30 +1,50 @@
 import { Link } from 'react-router';
+import { RegistrationMark } from './RegistrationMark.jsx';
 
+// Pressing answers at once, with no transition to wait for. Unavailable buttons go grey rather
+// than faint, so their label can still be read.
 const BASE =
-  'inline-flex items-center justify-center gap-2 rounded-md font-ui font-semibold leading-none transition-colors ' +
-  'disabled:cursor-not-allowed disabled:opacity-55 select-none whitespace-nowrap';
+  'inline-flex items-center justify-center gap-2 rounded-md font-ui leading-none select-none whitespace-nowrap ' +
+  'active:scale-[0.98] disabled:cursor-not-allowed disabled:active:scale-100 aria-disabled:cursor-progress aria-disabled:active:scale-100';
 
 const VARIANTS = {
-  primary: 'bg-carbon text-sheet hover:bg-carbon-strong',
-  outline: 'border border-rule-strong bg-sheet text-ink hover:border-carbon hover:text-carbon',
-  quiet: 'text-ink hover:bg-ink/6',
-  danger: 'bg-correction text-sheet hover:brightness-95',
-  'danger-outline': 'border border-correction/60 text-correction hover:bg-correction-wash',
+  primary: 'font-semibold bg-carbon text-sheet hover:bg-carbon-strong active:bg-carbon-strong disabled:bg-ink/10 disabled:text-graphite',
+  outline:
+    'font-semibold border border-rule-strong bg-sheet text-ink hover:border-carbon hover:text-carbon active:bg-carbon-wash disabled:border-rule disabled:bg-transparent disabled:text-graphite',
+  quiet: 'font-semibold text-ink hover:bg-ink/6 active:bg-ink/10 disabled:bg-transparent disabled:text-graphite',
+  danger: 'font-semibold bg-correction text-sheet hover:bg-correction-strong active:bg-correction-strong disabled:bg-ink/10 disabled:text-graphite',
+  'danger-outline': 'font-semibold border border-correction text-correction hover:bg-correction-wash active:bg-correction-wash disabled:border-rule disabled:text-graphite',
+  // For the bars at the top: quieter than what they sit beside.
+  tool: 'font-normal text-graphite hover:bg-ink/6 hover:text-ink active:bg-ink/10 aria-pressed:bg-ink/10 aria-pressed:text-ink disabled:bg-transparent',
 };
 
 const SIZES = {
-  sm: 'h-9 px-3 text-sm min-w-9',
-  md: 'h-11 px-4 text-[0.95rem] min-w-11',
-  icon: 'h-11 w-11 text-base',
-  'icon-sm': 'h-9 w-9 text-sm',
+  sm: 'h-11 px-3 text-base min-w-11 sm:h-10 sm:min-w-10',
+  md: 'h-11 px-4 text-base min-w-11',
+  tool: 'h-11 px-2.5 text-sm min-w-10 sm:h-10',
 };
 
 export function buttonClass(variant = 'outline', size = 'md', extra = '') {
   return `${BASE} ${VARIANTS[variant]} ${SIZES[size]} ${extra}`;
 }
 
-export function Button({ variant = 'outline', size = 'md', className = '', type = 'button', ...props }) {
-  return <button type={type} className={buttonClass(variant, size, className)} {...props} />;
+/**
+ * `busy`: the request this button sent is still out. It ignores presses but keeps keyboard focus,
+ * which `disabled` would drop, and shows the copies moving into line.
+ */
+export function Button({ variant = 'outline', size = 'md', className = '', type = 'button', busy = false, onClick, children, ...props }) {
+  return (
+    <button
+      type={type}
+      className={buttonClass(variant, size, className)}
+      aria-disabled={busy || undefined}
+      onClick={busy ? (event) => event.preventDefault() : onClick}
+      {...props}
+    >
+      {busy && <RegistrationMark state="sending" size={18} tone="current" />}
+      {children}
+    </button>
+  );
 }
 
 export function ButtonLink({ variant = 'outline', size = 'md', className = '', ...props }) {

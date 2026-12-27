@@ -1,6 +1,51 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import { CircleAlert, X } from 'lucide-react';
+import { gsap, reducedMotion, TIME, useGSAP } from './motion.js';
 
 const AnnouncerContext = createContext(() => {});
+
+/**
+ * The visible message at the bottom of the window; a new one replaces the words where they are.
+ * News leaves by itself. A failure stays until it is dismissed, because it may say what to do.
+ */
+function Toast({ toast, shown, onDismiss }) {
+  const ref = useRef(null);
+  useGSAP(
+    () => {
+      const away = reducedMotion() ? 0 : 12;
+      const hidden = Number(gsap.getProperty(ref.current, 'opacity')) === 0;
+      if (shown && hidden) gsap.set(ref.current, { y: away });
+      gsap.to(ref.current, shown ? { autoAlpha: 1, y: 0, duration: TIME.panel } : { autoAlpha: 0, y: away, duration: TIME.menu });
+    },
+    { dependencies: [shown] },
+  );
+  return (
+    <div className="pointer-events-none fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 flex justify-center">
+      <div
+        ref={ref}
+        inert={!shown}
+        style={{ opacity: 0, visibility: 'hidden' }}
+        className="flex max-w-[34rem] items-start gap-2 rounded-lg bg-sheet px-4 py-3 text-ink shadow-lifted"
+      >
+        {toast?.urgent && <CircleAlert aria-hidden="true" size={20} className="mt-0.5 flex-none text-correction" />}
+        {/* The live regions below read it out. */}
+        <p aria-hidden="true" className="min-w-0">
+          {toast?.message}
+        </p>
+        {toast?.urgent && (
+          <button
+            type="button"
+            onClick={onDismiss}
+            aria-label="Dismiss message"
+            className="pointer-events-auto -my-2 -mr-2.5 grid h-10 w-10 flex-none place-items-center rounded-md text-graphite hover:bg-ink/6 hover:text-ink active:bg-ink/10"
+          >
+            <X aria-hidden="true" size={20} />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
 
 /**
  * Screen-reader announcements for state changes that happen without the user acting
@@ -10,7 +55,8 @@ const AnnouncerContext = createContext(() => {});
 export function AnnouncerProvider({ children }) {
   const [polite, setPolite] = useState('');
   const [assertive, setAssertive] = useState('');
-  const [toast, setToast] = useState(null);
+  const [toast, setToast] = useState(null); // kept while it fades out
+  const [shown, setShown] = useState(false);
   const timer = useRef(null);
 
   const announce = useCallback((message, { urgent = false, visible = true } = {}) => {
@@ -20,8 +66,9 @@ export function AnnouncerProvider({ children }) {
     requestAnimationFrame(() => set(message));
     if (visible) {
       clearTimeout(timer.current);
-      setToast({ message, urgent, id: Date.now() });
-      timer.current = setTimeout(() => setToast(null), 5000);
+      setToast({ message, urgent });
+      setShown(true);
+      if (!urgent) timer.current = setTimeout(() => setShown(false), 5000);
     }
   }, []);
 
@@ -36,17 +83,7 @@ export function AnnouncerProvider({ children }) {
       <div className="sr-only" aria-live="assertive" aria-atomic="true">
         {assertive}
       </div>
-      {toast && (
-        <div
-          key={toast.id}
-          aria-hidden="true"
-          className={`pointer-events-none fixed bottom-4 left-1/2 z-50 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-md px-4 py-2.5 text-sm font-semibold shadow-sheet ${
-            toast.urgent ? 'bg-correction text-sheet' : 'bg-ink text-sheet'
-          }`}
-        >
-          {toast.message}
-        </div>
-      )}
+      <Toast toast={toast} shown={shown} onDismiss={() => setShown(false)} />
     </AnnouncerContext.Provider>
   );
 }

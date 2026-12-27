@@ -8,7 +8,6 @@ import { ButtonLink } from '../../ui/Button.jsx';
 import { useWorkspace } from '../data.js';
 import { AppHeader } from './AppHeader.jsx';
 import { DocumentTray } from './DocumentTray.jsx';
-import { OfflineStrip } from './OfflineStrip.jsx';
 
 export function useWorkspaceContext() {
   return useOutletContext();
@@ -47,8 +46,7 @@ export function WorkspaceLayout() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-desk">
-      <AppHeader workspace={workspace.data} />
-      <OfflineStrip />
+      <AppHeader workspace={workspace.data} inDocument={Boolean(inDocument)} />
       <div className="flex min-h-0 flex-1">
         {inDocument && <DocumentTray workspaceId={workspaceId} role={context.role} activeId={inDocument.params.docId} />}
         <div className="min-w-0 flex-1">

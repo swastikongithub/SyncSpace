@@ -1,13 +1,33 @@
 import { Check } from 'lucide-react';
 import { cloneElement, useEffect, useId, useRef, useState } from 'react';
+import { gsap, reducedMotion, TIME, useGSAP } from './motion.js';
+
+/** The corner nearest the button, which the menu grows from. */
+const ORIGIN = {
+  bottom: { start: 'origin-top-left', end: 'origin-top-right' },
+  top: { start: 'origin-bottom-left', end: 'origin-bottom-right' },
+};
+
+/** Slides the menu along its button's edge when the window is too narrow for it, 8 px clear of the side. */
+function keepOnScreen(root, list, align) {
+  const { left, right } = root.getBoundingClientRect();
+  const width = list.offsetWidth;
+  const viewport = document.documentElement.clientWidth;
+  if (align === 'end') list.style.right = `${Math.min(0, right - width - 8)}px`;
+  else list.style.left = `${Math.min(0, viewport - 8 - width - left)}px`;
+}
 
 /**
  * A disclosure menu with keyboard support (arrow keys, Home/End, Escape returns focus).
  * `trigger` is a button element; `items` are { label, onSelect, icon?, danger?, disabled?, checked? }
- * or { separator: true } or { heading }. Items with `checked` are radio items (one choice of several).
+ * or { separator: true } or { heading }, each with an optional className. Items with `checked` are radio items (one choice of several).
+ * An item that is `disabled` can still be reached, so its `hint` can say why.
+ * It grows from its button when clicked, and appears at once when opened from the keyboard.
  */
-export function Menu({ trigger, items, align = 'end', label }) {
+export function Menu({ trigger, items, align = 'end', side = 'bottom', label }) {
   const [open, setOpen] = useState(false);
+  const [leaving, setLeaving] = useState(false); // closed, and fading out
+  const fromKeyboard = useRef(false);
   const menuId = useId();
   const root = useRef(null);
   const list = useRef(null);
@@ -20,9 +40,30 @@ export function Menu({ trigger, items, align = 'end', label }) {
     };
     document.addEventListener('pointerdown', onPointer);
     const items = list.current;
-    (items?.querySelector('[aria-checked="true"]') ?? items?.querySelector('[role^="menuitem"]:not([aria-disabled="true"])'))?.focus();
+    (items?.querySelector('[aria-checked="true"][data-lead]') ?? [...(items?.querySelectorAll('[role^="menuitem"]') ?? [])].find((item) => item.offsetParent))?.focus();
     return () => document.removeEventListener('pointerdown', onPointer);
   }, [open]);
+
+  useGSAP(
+    () => {
+      if (!list.current) return;
+      if (open) {
+        keepOnScreen(root.current, list.current, align);
+        const instant = fromKeyboard.current;
+        if (reducedMotion()) gsap.set(list.current, { scale: 1 });
+        gsap.to(list.current, { opacity: 1, scale: 1, duration: instant ? 0 : TIME.menu });
+      } else {
+        gsap.to(list.current, { opacity: 0, duration: TIME.leave, onComplete: () => setLeaving(false) });
+      }
+    },
+    { dependencies: [open] },
+  );
+
+  function show(event) {
+    fromKeyboard.current = event.detail === 0; // Enter or Space on the button, not a pointer
+    setLeaving(true);
+    setOpen(true);
+  }
 
   function close(returnFocus = true) {
     setOpen(false);
@@ -30,7 +71,7 @@ export function Menu({ trigger, items, align = 'end', label }) {
   }
 
   function onKeyDown(event) {
-    const entries = [...(list.current?.querySelectorAll('[role^="menuitem"]:not([aria-disabled="true"])') ?? [])];
+    const entries = [...(list.current?.querySelectorAll('[role^="menuitem"]') ?? [])].filter((entry) => entry.offsetParent);
     const index = entries.indexOf(document.activeElement);
     const move = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: entries.length - 1 }[event.key];
     if (move !== undefined) {
@@ -45,30 +86,32 @@ export function Menu({ trigger, items, align = 'end', label }) {
   }
 
   return (
-    <div ref={root} className="relative">
+    <div ref={root} className="relative" onKeyDown={open ? onKeyDown : undefined}>
       {cloneElement(trigger, {
         ref: button,
         'aria-haspopup': 'menu',
         'aria-expanded': open,
         'aria-controls': open ? menuId : undefined,
-        onClick: () => setOpen((value) => !value),
+        onClick: (event) => (open ? setOpen(false) : show(event)),
       })}
-      {open && (
+      {(open || leaving) && (
         <div
           ref={list}
+          inert={!open}
+          // Where the first opening starts from; GSAP moves it on from here.
+          style={{ opacity: 0, transform: 'scale(0.97)' }}
           id={menuId}
           role="menu"
           aria-label={label}
-          onKeyDown={onKeyDown}
-          className={`absolute top-full z-40 mt-1.5 min-w-56 rounded-lg border border-rule bg-sheet p-1.5 shadow-sheet ${
-            align === 'end' ? 'right-0' : 'left-0'
-          }`}
+          className={`absolute z-40 max-h-[min(28rem,calc(100dvh-5rem))] w-max min-w-56 max-w-[min(20rem,calc(100vw-1rem))] overflow-y-auto overscroll-contain rounded-lg bg-sheet p-1.5 shadow-lifted ${
+            side === 'top' ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
+          } ${align === 'end' ? 'right-0' : 'left-0'} ${ORIGIN[side][align]}`}
         >
           {items.map((item, index) => {
-            if (item.separator) return <div key={`sep-${index}`} role="separator" className="my-1.5 border-t border-rule" />;
+            if (item.separator) return <div key={`sep-${index}`} role="separator" className={`my-1.5 border-t border-rule ${item.className ?? ''}`} />;
             if (item.heading) {
               return (
-                <p key={`heading-${index}`} className="px-3 pb-1 pt-2 text-xs font-semibold text-graphite">
+                <p key={`heading-${index}`} className={`px-3 pb-1 pt-2 text-sm text-graphite [overflow-wrap:anywhere] ${item.className ?? ''}`}>
                   {item.heading}
                 </p>
               );
@@ -82,20 +125,23 @@ export function Menu({ trigger, items, align = 'end', label }) {
                 aria-checked={item.checked === undefined ? undefined : item.checked}
                 aria-disabled={item.disabled ? 'true' : undefined}
                 aria-current={item.current ? 'true' : undefined}
+                // A menu that is one set of choices opens on the current one.
+                data-lead={items.every((other) => other.checked !== undefined) || undefined}
                 tabIndex={-1}
                 onClick={() => {
                   if (item.disabled) return;
-                  close(!item.keepFocus);
+                  // Focus goes back to the button first, so a dialog this opens returns it there.
+                  close();
                   item.onSelect?.();
                 }}
-                className={`flex min-h-10 w-full items-center gap-2.5 rounded-md px-3 text-left text-[0.95rem] focus-visible:outline-offset-0 ${
-                  item.disabled ? 'cursor-not-allowed text-graphite/70' : item.danger ? 'text-correction hover:bg-correction-wash' : 'text-ink hover:bg-ink/6'
-                } ${item.current ? 'font-bold' : ''}`}
+                className={`flex min-h-10 w-full items-center gap-2.5 rounded-md px-3 text-left text-base focus-visible:-outline-offset-2 ${
+                  item.disabled ? 'cursor-not-allowed text-graphite' : item.danger ? 'text-correction hover:bg-correction-wash active:bg-correction-wash' : 'text-ink hover:bg-ink/6 active:bg-ink/10'
+                } ${item.current ? 'font-bold' : ''} ${item.className ?? ''}`}
               >
                 {Icon && <Icon aria-hidden="true" size={17} className="flex-none" />}
                 <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                {item.hint && <span className="text-xs text-graphite">{item.hint}</span>}
-                {item.checked && <Check aria-hidden="true" size={16} className="flex-none text-carbon" />}
+                {item.hint && <span className="text-sm text-graphite">{item.hint}</span>}
+                {(item.checked || item.current) && <Check aria-hidden="true" size={16} className="flex-none text-carbon" />}
               </button>
             );
           })}

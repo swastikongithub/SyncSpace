@@ -24,8 +24,8 @@ export function UpdatePrompt() {
 
   if (!update) return null;
   return (
-    <div role="status" className="fixed bottom-4 right-4 z-40 flex max-w-sm items-center gap-3 rounded-lg border border-rule bg-sheet p-3 pl-4 shadow-sheet">
-      <p className="text-sm">A new version of SyncSpace is ready.</p>
+    <div role="status" className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 flex flex-wrap items-center gap-3 rounded-lg bg-sheet p-3 pl-4 shadow-lifted sm:left-auto sm:flex-nowrap">
+      <p className="flex-1">A new version of SyncSpace is ready.</p>
       <Button size="sm" variant="primary" onClick={() => update(true)}>
         Reload
       </Button>

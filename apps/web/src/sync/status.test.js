@@ -46,6 +46,9 @@ describe('describeSync', () => {
     const memoryOnly = describeSync({ ...base, connection: 'offline', localVersion: 13 }, { hasStorage: false });
     expect(memoryOnly.headline).toBe('Not saved anywhere yet');
     expect(memoryOnly.device.label).toBe('Not kept on this device');
+    expect(memoryOnly.safe).toBe(false);
+    expect(describeSync({ ...base, connection: 'offline', localVersion: 13 }).safe).toBe(true);
+    expect(describeSync(base, { hasStorage: false }).safe).toBe(true); // nothing unsent, nothing at risk
   });
 
   it('explains terminal disconnections', () => {

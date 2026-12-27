@@ -25,7 +25,11 @@
   --correction-wash: #fdecea;
   --caution: #6e4e00;
   --caution-wash: #fcefc2;
-  --shadow-sheet: 0 1px 0 rgb(33 29 51 / 0.06), 0 12px 32px -18px rgb(33 29 51 / 0.35);
+  --correction-strong: #8f1b12;
+  /* Two depths only: a sheet lies on the desk; a menu, dialog or message is lifted off it. */
+  --shadow-sheet: 0 0 0 1px rgb(33 29 51 / 0.08), 0 1px 2px rgb(33 29 51 / 0.1);
+  --shadow-lifted: 0 0 0 1px rgb(33 29 51 / 0.14), 0 2px 5px rgb(33 29 51 / 0.12), 0 12px 24px -8px rgb(33 29 51 / 0.3);
+  --scrim-ink: 20 18 28;
 
   --ply-canary: #fbe7a1;
   --ply-canary-ink: #8a6500;
@@ -64,7 +68,9 @@
   --correction-wash: #3b1716;
   --caution: #f6d27a;
   --caution-wash: #3a3010;
-  --shadow-sheet: 0 1px 0 rgb(0 0 0 / 0.4), 0 16px 36px -20px rgb(0 0 0 / 0.8);
+  --correction-strong: #ffaaa2;
+  --shadow-sheet: 0 0 0 1px rgb(236 233 246 / 0.09), 0 1px 2px rgb(0 0 0 / 0.5);
+  --shadow-lifted: 0 0 0 1px rgb(236 233 246 / 0.18), 0 2px 5px rgb(0 0 0 / 0.5), 0 12px 24px -8px rgb(0 0 0 / 0.8);
 
   --ply-canary: #4a3d10;
   --ply-canary-ink: #f2ce5a;
@@ -97,6 +103,7 @@
   --color-carbon-wash: var(--carbon-wash);
   --color-wet: var(--wet);
   --color-correction: var(--correction);
+  --color-correction-strong: var(--correction-strong);
   --color-correction-wash: var(--correction-wash);
   --color-caution: var(--caution);
   --color-caution-wash: var(--caution-wash);
@@ -106,6 +113,28 @@
   --font-writing: 'Literata Variable', 'Iowan Old Style', Georgia, serif;
   --font-code: ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace;
   --shadow-sheet: var(--shadow-sheet);
+  --shadow-lifted: var(--shadow-lifted);
+
+  /* One scale for everything the interface says. Prose and page titles set their own below. */
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.4;
+  --text-xl: 1.375rem;
+  --text-xl--line-height: 1.3;
+  --text-2xl: 1.75rem;
+  --text-2xl--line-height: 1.2;
+  --text-3xl: 2rem;
+  --text-3xl--line-height: 1.2;
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.4;
+
+  /* Paper has nearly square corners; everything else is only a little softer. */
+  --radius-sheet: 3px;
+  --radius-md: 5px;
+  --radius-lg: 6px;
 }
 
 /* Ply classes set --ply / --ply-ink for any element that represents a person. */
@@ -126,16 +155,20 @@
     font-size: 100%;
     -webkit-text-size-adjust: 100%;
     text-rendering: optimizeLegibility;
+    accent-color: var(--carbon);
+    scrollbar-color: var(--rule-strong) transparent;
+    -webkit-tap-highlight-color: transparent;
   }
   body {
     min-height: 100dvh;
     line-height: 1.5;
     font-feature-settings: 'kern';
+    /* A name or address without spaces wraps rather than widening the page. */
+    overflow-wrap: break-word;
   }
   :focus-visible {
     outline: 2px solid var(--carbon);
     outline-offset: 2px;
-    border-radius: 3px;
   }
   ::selection {
     background: color-mix(in oklab, var(--carbon) 22%, transparent);
@@ -143,8 +176,15 @@
   button,
   [role='button'],
   a[href],
-  summary {
+  summary,
+  select {
     cursor: pointer;
+    touch-action: manipulation;
+  }
+  input,
+  textarea,
+  [contenteditable] {
+    caret-color: var(--carbon);
   }
   h1,
   h2,
@@ -284,7 +324,7 @@
 }
 
 /* Wet ink: blocks with changes the server has not yet confirmed. A carbon rule in the margin
-   that dries (fades) when the acknowledgement arrives. */
+   that goes when the acknowledgement arrives. */
 .ss-prose > .ss-wet {
   position: relative;
 }
@@ -297,12 +337,6 @@
   width: 3px;
   border-radius: 2px;
   background: var(--wet);
-  animation: ss-ink-in 160ms ease-out;
-}
-@keyframes ss-ink-in {
-  from {
-    opacity: 0;
-  }
 }
 
 /* Collaborator carets and selections, coloured by ply. */
@@ -336,8 +370,11 @@
 /* ---------------------------------------------------------------------------------------
    Registration: copies in and out of register
    --------------------------------------------------------------------------------------- */
-.ss-plate {
-  transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+/* The plates and sheets themselves are moved by useRegister (src/ui/motion.js). */
+
+/* The shade behind a dialog, dark in both themes. --scrim is its strength while it fades in. */
+.ss-dialog::backdrop {
+  background: rgb(var(--scrim-ink) / calc(0.45 * var(--scrim, 1)));
 }
 
 @media (prefers-reduced-motion: reduce) {

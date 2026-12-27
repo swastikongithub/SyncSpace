@@ -64,3 +64,30 @@ Reviews of the built interface, from screenshots captured with Playwright (deskt
 - No horizontal overflow at 320, 360 and 412 px wide (e2e/landing-mobile.spec.js).
 - Reduced motion: no headline animation, no opening sequence, state changes drawn in at most a few frames (asserted).
 - Every stage interaction has an HTML equivalent; the canvas is hidden from assistive technology, and its figure caption describes what it shows.
+
+## Review 3: the shared parts (2026-12-27)
+
+**Method:** three separate reviews of the built interface at 1440, 820, 390 and 320 px, light and dark: a design critique (27/40), a technical audit in the browser (14/20 before the fixes below), and an audit for generic or machine-made habits. Then every menu, dialog, message and sheet was interrupted part-way with each frame recorded, long real-world names were entered through the app, and layout shift was measured on emulated slow 4G.
+
+### Findings and changes
+
+| # | Finding | Severity | Change |
+|---|---|---|---|
+| 1 | Offline, the banner said "1 edit is waiting" while the panel said "20 edits" | Critical | The note counts documents, a number it always has; edits are counted in one place |
+| 2 | Offline with nothing unsent, the mark looked the same as "Stored on server" | Serious | Both squares are dashed |
+| 3 | Search opened without the cursor in its box | Serious | Dialogs focus the field meant for typing |
+| 4 | Closing a dialog opened from a menu lost keyboard focus | Serious | The menu gives focus back to its button first |
+| 5 | On phones, the landing header ran off the screen, History had no name, and titles shrank to "T…" | Serious | Header refitted; every control named; the status sits under the title |
+| 6 | Failure messages covered the page in red and left after five seconds | Serious | A plain sheet with a red icon that stays until dismissed |
+| 7 | "Copy link" said nothing when the browser refused | Moderate | It says so, and what to do instead |
+| 8 | A long name without spaces pushed whole pages sideways | Moderate | Text wraps; the workspace menu stays on screen |
+| 9 | Going offline, and the formatting bar arriving, pushed the document down | Moderate | The note is inside the header; the bar's room is kept |
+| 10 | "This device" and "Server" were two ordinary cards | Moderate | One pile of sheets that shows the state |
+| 11 | Low contrast: search placeholder 3.2:1, initials 4.3:1 | Moderate | Both use darker ink |
+| 12 | A dozen text sizes, nine corner sizes, soft shadows under everything | Minor | One scale, three corners, two depths |
+
+### Left for later stages
+
+- The documents list and members page jump while loading (layout shift 0.22 and 0.09 on a phone), and text reflows when the fonts arrive.
+- Search snippets start mid-word and don't mark the match.
+- Not tested: Firefox, Safari, physical phones.

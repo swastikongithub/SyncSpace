@@ -1,0 +1,33 @@
+// The interface's shared motion, in GSAP. Few things move, briefly, and every movement starts
+// from wherever the last one left off. Anything opened from the keyboard appears at once.
+// See docs/design.md, "Motion and reduced motion".
+import { useGSAP } from '@gsap/react';
+import gsap from 'gsap';
+import { useRef } from 'react';
+
+gsap.registerPlugin(useGSAP);
+gsap.defaults({ ease: 'power3.out', overwrite: true });
+
+/** Seconds. Leaving is quicker than arriving. */
+export const TIME = { leave: 0.1, menu: 0.14, panel: 0.2, register: 0.24 };
+
+export const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * A copy's plate or sheet: slides out of line with the others by (x, y) and back. Put the ref on
+ * the element. This is the one movement that happens without anyone pressing anything.
+ */
+export function useRegister(x, y) {
+  const ref = useRef(null);
+  const placed = useRef(false);
+  useGSAP(
+    () => {
+      gsap.to(ref.current, { x, y, duration: placed.current && !reducedMotion() ? TIME.register : 0 });
+      placed.current = true;
+    },
+    { dependencies: [x, y] },
+  );
+  return ref;
+}
+
+export { gsap, useGSAP };

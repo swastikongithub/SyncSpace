@@ -38,7 +38,7 @@ function ReauthenticateForm({ email, onDismiss }) {
         <Button variant="quiet" onClick={onDismiss}>
           Keep working on this device
         </Button>
-        <Button type="submit" variant="primary" disabled={busy || !password}>
+        <Button type="submit" variant="primary" busy={busy}>
           {busy ? 'Signing in…' : 'Sign in'}
         </Button>
       </div>

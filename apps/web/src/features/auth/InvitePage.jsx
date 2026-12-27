@@ -74,7 +74,7 @@ export function InvitePage() {
             Sign out and switch account
           </Button>
         ) : (
-          <Button variant="primary" onClick={accept} disabled={busy}>
+          <Button variant="primary" onClick={accept} busy={busy}>
             {busy ? 'Joining…' : `Join as ${invitation.role}`}
           </Button>
         )

@@ -8,13 +8,27 @@ export function plyClass(ply) {
 export function PlyChip({ person, detail, size = 'md', className = '' }) {
   if (!person) return null;
   return (
-    <span className={`inline-flex min-w-0 items-center gap-2 ${plyClass(person.ply)} ${className}`}>
+    <span className={`inline-flex min-w-0 max-w-full items-center gap-2 ${plyClass(person.ply)} ${className}`}>
       <span
         aria-hidden="true"
-        className={`flex-none rounded-[3px] border border-ply-ink/45 bg-ply ${size === 'sm' ? 'h-4 w-3' : 'h-5 w-4'}`}
+        className={`flex-none rounded-sheet border border-ply-ink/45 bg-ply ${size === 'sm' ? 'h-4 w-3' : 'h-5 w-4'}`}
       />
-      <span className="min-w-0 truncate font-semibold">{person.name}</span>
+      <span className="min-w-0 truncate font-semibold" title={person.name}>
+        {person.name}
+      </span>
       {detail && <span className="truncate text-graphite">{detail}</span>}
+    </span>
+  );
+}
+
+/** A person where their name doesn't fit beside it: the same tinted sheet, with their initial. */
+export function PlySheet({ person, className = '' }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`grid h-7 w-6 flex-none place-items-center rounded-sheet border border-ply-ink/45 bg-ply text-sm font-bold text-ink ${plyClass(person.ply)} ${className}`}
+    >
+      {[...person.name][0]?.toUpperCase()}
     </span>
   );
 }

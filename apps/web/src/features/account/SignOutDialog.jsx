@@ -50,28 +50,28 @@ function SignOutFlow({ onClose }) {
           <p className="text-sm">If you keep them on this device, they’ll be sent the next time you sign in here.</p>
         </div>
       ) : (
-        <p className="text-sm">Everything you wrote on this device is stored on the server.</p>
+        <p>Everything you wrote on this device is stored on the server.</p>
       )}
 
-      <fieldset className="flex flex-col gap-3">
+      <fieldset className="flex flex-col divide-y divide-rule border-y border-rule">
         <legend className="sr-only">Offline copies on this device</legend>
-        <label className="flex items-start gap-3 rounded-md border border-rule p-3">
-          <input type="radio" name="device-copies" className="mt-1 accent-[var(--carbon)]" checked={!erase} onChange={() => setErase(false)} />
+        <label className="flex cursor-pointer items-start gap-3 py-3">
+          <input type="radio" name="device-copies" className="mt-1 size-4 flex-none" checked={!erase} onChange={() => setErase(false)} />
           <span>
             <span className="block font-semibold">Keep my offline copies on this device</span>
             <span className="block text-sm text-graphite">Fine on your own computer. Nobody else who signs in here can open them.</span>
           </span>
         </label>
-        <label className="flex items-start gap-3 rounded-md border border-rule p-3">
-          <input type="radio" name="device-copies" className="mt-1 accent-[var(--carbon)]" checked={erase} onChange={() => setErase(true)} />
+        <label className="flex cursor-pointer items-start gap-3 py-3">
+          <input type="radio" name="device-copies" className="mt-1 size-4 flex-none" checked={erase} onChange={() => setErase(true)} />
           <span>
             <span className="block font-semibold">Erase my offline copies from this device</span>
             <span className="block text-sm text-graphite">Recommended on shared or public computers.</span>
           </span>
         </label>
         {erase && hasPending && (
-          <label className="flex items-start gap-3 text-sm font-semibold text-correction">
-            <input type="checkbox" className="mt-0.5 accent-[var(--correction)]" checked={confirmLoss} onChange={(e) => setConfirmLoss(e.target.checked)} />
+          <label className="flex cursor-pointer items-start gap-3 py-3 font-semibold text-correction">
+            <input type="checkbox" className="mt-1 size-4 flex-none accent-[var(--correction)]" checked={confirmLoss} onChange={(e) => setConfirmLoss(e.target.checked)} />
             I understand the unsent changes listed above will be lost.
           </label>
         )}
@@ -81,7 +81,7 @@ function SignOutFlow({ onClose }) {
         <Button variant="quiet" onClick={onClose}>
           Stay signed in
         </Button>
-        <Button variant={erase ? 'danger' : 'primary'} onClick={signOut} disabled={busy || blocked}>
+        <Button variant={erase ? 'danger' : 'primary'} onClick={signOut} busy={busy} disabled={blocked}>
           {busy ? 'Signing out…' : erase ? 'Erase and sign out' : 'Sign out'}
         </Button>
       </div>

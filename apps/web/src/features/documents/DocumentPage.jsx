@@ -6,6 +6,7 @@ import { can } from '@syncspace/shared/roles';
 import { useAuth } from '../../app/auth.jsx';
 import { DocumentEditor } from '../../editor/DocumentEditor.jsx';
 import { api, ApiError, NetworkError } from '../../lib/api.js';
+import { copyText } from '../../lib/clipboard.js';
 import { useOnline } from '../../lib/online.js';
 import { invalidate, setData } from '../../lib/resource.js';
 import { describeSync, transitionMessage } from '../../sync/status.js';
@@ -16,7 +17,7 @@ import { Button } from '../../ui/Button.jsx';
 import { Dialog } from '../../ui/Dialog.jsx';
 import { Menu } from '../../ui/Menu.jsx';
 import { Notice } from '../../ui/Notice.jsx';
-import { plyClass } from '../../ui/Ply.jsx';
+import { PlySheet } from '../../ui/Ply.jsx';
 import { RegistrationMark } from '../../ui/RegistrationMark.jsx';
 import { useDocumentMeta } from '../data.js';
 import { HistoryPanel } from '../history/HistoryPanel.jsx';
@@ -65,15 +66,11 @@ function PresenceStack({ people }) {
   return (
     <div className="hidden items-center sm:flex" aria-label={`Here now: ${people.map((p) => p.name).join(', ')}`} role="img">
       {people.slice(0, 3).map((person, index) => (
-        <span
-          key={person.id}
-          title={person.name}
-          className={`grid h-7 w-7 place-items-center rounded-[5px] border-2 border-desk bg-ply text-xs font-bold text-ply-ink ${plyClass(person.ply)} ${index > 0 ? '-ml-2' : ''}`}
-        >
-          {person.name.slice(0, 1).toUpperCase()}
+        <span key={person.id} title={person.name} className={`rounded-sheet ring-2 ring-desk ${index > 0 ? '-ml-1.5' : ''}`}>
+          <PlySheet person={person} />
         </span>
       ))}
-      {people.length > 3 && <span className="ml-1 text-xs font-semibold text-graphite">+{people.length - 3}</span>}
+      {people.length > 3 && <span className="ml-1.5 text-sm text-graphite">+{people.length - 3}</span>}
     </div>
   );
 }
@@ -93,7 +90,9 @@ export function DocumentPage() {
 
   const [editor, setEditor] = useState(null);
   const [toolbarTarget, setToolbarTarget] = useState(null);
-  const [panel, setPanel] = useState(null); // null | 'copies' | 'history'
+  // null | 'copies' (a dialog, on narrow windows) | 'history'. Wide windows show the copies beside the
+  // document whenever the history isn't open.
+  const [panel, setPanel] = useState(null);
   const [version, setVersion] = useState(null);
   const [notice, setNotice] = useState(null);
   const [confirmTrash, setConfirmTrash] = useState(false);
@@ -167,6 +166,13 @@ export function DocumentPage() {
   // this device; the server still refuses edits from a role that no longer allows them.
   const canEdit = !state.blocked && (state.role ? Boolean(session?.canEdit) : can(role, 'doc.edit'));
   const canOrganize = can(role, 'doc.organize');
+
+  function showCopies() {
+    if (!wide) return setPanel('copies');
+    // Already beside the document: close the history if it is in the way, and go to them.
+    setPanel(null);
+    requestAnimationFrame(() => window.document.getElementById('copies-heading')?.focus());
+  }
 
   async function togglePin() {
     try {
@@ -248,7 +254,7 @@ export function DocumentPage() {
       online={online}
       selectedId={version?.id}
       onSelect={onPick}
-      onClose={() => setPanel(wide ? 'copies' : null)}
+      onClose={() => setPanel(null)}
     />
   );
 
@@ -261,6 +267,7 @@ export function DocumentPage() {
             icon: info.pinned ? PinOff : Pin,
             onSelect: togglePin,
             disabled: !online,
+            hint: online ? undefined : 'Needs a connection',
           },
         ]
       : []),
@@ -268,19 +275,23 @@ export function DocumentPage() {
       key: 'link',
       label: 'Copy link',
       icon: Link2,
-      onSelect: () => navigator.clipboard?.writeText(window.location.href).then(() => announce('Link copied.')),
+      onSelect: async () => {
+        if (await copyText(window.location.href)) announce('Link copied.');
+        else announce('This browser didn’t allow copying. Copy the address from the address bar.', { urgent: true });
+      },
     },
     { key: 'download', label: 'Download as HTML', icon: Download, onSelect: () => editor && downloadHtml(editor, title), disabled: !editor },
     ...(can(role, 'doc.trash')
       ? [
           { separator: true },
-          { key: 'trash', label: 'Move to trash…', icon: Trash2, danger: true, onSelect: () => setConfirmTrash(true), disabled: !online, keepFocus: true },
+          { key: 'trash', label: 'Move to trash…', icon: Trash2, danger: true, onSelect: () => setConfirmTrash(true), disabled: !online, hint: online ? undefined : 'Needs a connection' },
         ]
       : []),
   ];
 
   // The side panel sticks just below the app header and the document bar (plus its toolbar row).
-  const toolbarVisible = ready && canEdit && !version;
+  // Its room is kept while the document loads, so the page doesn't drop when the tools arrive.
+  const toolbarVisible = !version && (ready ? canEdit : !body?.props.title && (!role || can(role, 'doc.edit')));
   const stickyTop = toolbarVisible ? 'calc(3.5rem + 6.2rem)' : 'calc(3.5rem + 3.1rem)';
 
   const downloadAction = editor && (
@@ -292,39 +303,47 @@ export function DocumentPage() {
 
   return (
     <main id="main" className="flex min-h-full flex-col">
-      <div className="sticky top-14 z-10 border-b border-rule bg-desk/95 backdrop-blur supports-[backdrop-filter]:bg-desk/85">
-        <div className="flex h-12 items-center gap-1.5 px-2 sm:gap-2 sm:px-4">
+      <div className="sticky top-14 z-10 border-b border-rule bg-desk">
+        <div className="flex h-14 items-center gap-1 px-1 sm:h-12 sm:gap-2 sm:px-4">
           <Link
             to={`/w/${workspaceId}`}
-            className="grid h-10 w-10 flex-none place-items-center rounded-md text-ink hover:bg-ink/6 lg:hidden"
+            className="grid h-11 w-10 sm:h-10 flex-none place-items-center rounded-md text-ink hover:bg-ink/6 active:bg-ink/10 lg:hidden"
             aria-label="Back to documents"
           >
             <ArrowLeft aria-hidden="true" size={19} />
           </Link>
-          <p className="min-w-0 flex-1 truncate font-semibold">{title || 'Untitled'}</p>
-          <PresenceStack people={people} />
-          {summary && (
-            <button
-              type="button"
-              onClick={() => setPanel(panel === 'copies' && !wide ? null : 'copies')}
-              aria-label={`Sync status: ${summary.headline}. Show copies`}
-              className="flex h-10 min-w-0 items-center gap-2 rounded-md px-2 hover:bg-ink/6"
-            >
-              <RegistrationMark state={summary.mark} />
-              <span
-                className={`max-w-[11rem] truncate text-sm font-semibold ${
-                  summary.mark === 'fault' ? 'text-correction' : summary.pending > 0 ? 'text-carbon' : 'text-graphite'
-                }`}
+          {/* On a phone the status sits under the title, so neither is cut short. There the whole
+              block opens the copies: the button's hit area covers the title above it. */}
+          <div className="relative flex min-w-0 flex-1 flex-col items-start gap-0.5 sm:flex-row sm:items-center sm:gap-2">
+            <p data-doc-bar-title className="w-full truncate font-writing font-semibold leading-snug sm:w-auto">
+              {title || 'Untitled'}
+            </p>
+            {summary && (
+              <button
+                type="button"
+                onClick={showCopies}
+                aria-label={`Sync status: ${summary.headline}. Show copies`}
+                className="flex max-w-full items-center gap-1.5 rounded-md before:absolute before:-inset-y-1.5 before:inset-x-0 sm:h-10 sm:flex-none sm:gap-2 sm:px-2 sm:before:hidden sm:hover:bg-ink/6 sm:active:bg-ink/10"
               >
-                {summary.headline}
-              </span>
-            </button>
-          )}
+                <RegistrationMark state={summary.mark} size={20} />
+                <span
+                  className={`truncate text-sm font-semibold max-[24rem]:text-xs ${
+                    summary.mark === 'fault' ? 'text-correction' : !summary.safe ? 'text-caution' : summary.pending > 0 ? 'text-carbon' : 'text-ink'
+                  }`}
+                >
+                  {summary.headline}
+                </span>
+              </button>
+            )}
+          </div>
+          <PresenceStack people={people} />
           <Button
-            variant="quiet"
-            size="sm"
-            onClick={() => setPanel(panel === 'history' ? (wide ? 'copies' : null) : 'history')}
+            variant="tool"
+            size="tool"
+            onClick={() => setPanel(panel === 'history' ? null : 'history')}
+            aria-label="History"
             aria-pressed={panel === 'history'}
+            className="flex-none"
             disabled={!ready}
           >
             <History aria-hidden="true" size={17} />
@@ -334,14 +353,14 @@ export function DocumentPage() {
             label="Document actions"
             items={menuItems}
             trigger={
-              <button type="button" aria-label="Document actions" className="grid h-10 w-10 flex-none place-items-center rounded-md text-ink hover:bg-ink/6">
+              <button type="button" aria-label="Document actions" className="grid h-11 w-10 sm:h-10 flex-none place-items-center rounded-md text-ink hover:bg-ink/6 active:bg-ink/10">
                 <MoreHorizontal aria-hidden="true" size={19} />
               </button>
             }
           />
         </div>
         {/* The editor's formatting toolbar is portalled here so it stays in the sticky bar. */}
-        <div ref={setToolbarTarget} className={toolbarVisible ? 'border-t border-rule/70' : 'hidden'} />
+        <div ref={setToolbarTarget} className={toolbarVisible ? 'min-h-[3.0625rem] border-t border-rule/70' : 'hidden'} />
       </div>
 
       <div className={`grid flex-1 ${wide ? 'grid-cols-[minmax(0,1fr)_20rem]' : ''}`}>
@@ -401,7 +420,7 @@ export function DocumentPage() {
           )}
           {ready && (
             <article
-              className={`relative mx-auto mt-3 max-w-[46rem] rounded-md bg-sheet px-6 py-10 shadow-sheet sm:px-14 sm:py-14 ${version ? 'hidden' : ''}`}
+              className={`relative mx-auto mt-3 max-w-[46rem] rounded-sheet bg-sheet px-6 py-10 shadow-sheet sm:px-14 sm:py-14 ${version ? 'hidden' : ''}`}
             >
               <DocumentEditor
                 session={session}

@@ -34,11 +34,13 @@ export function NewDocumentButton({ workspaceId, role, size = 'md', variant = 'o
       variant={variant}
       size={size}
       onClick={create}
-      disabled={busy || !online}
+      busy={busy}
+      disabled={!online}
+      aria-label={size === 'sm' ? 'New document' : undefined}
       title={online ? undefined : 'Creating a document needs a connection'}
     >
-      <Plus aria-hidden="true" size={size === 'sm' ? 16 : 18} />
-      {size === 'sm' ? <span className="sr-only sm:not-sr-only">New</span> : label}
+      {!busy && <Plus aria-hidden="true" size={18} />}
+      {size === 'sm' ? 'New' : label}
     </Button>
   );
 }

@@ -98,11 +98,18 @@ test('signing in snaps the copy into register, then opens the app', async ({ pag
   await page.goto('/signin');
   await page.getByLabel('Email').fill(account.email);
   await page.getByLabel('Password', { exact: true }).fill(account.password);
+  // The snap lasts 0.6 s, too short to catch reliably from outside: the page keeps a record.
+  await table(page).evaluate((element) => {
+    window.steps = [];
+    const record = () => window.steps.push([element.dataset.phase, document.querySelector('.ss-auth-submit')?.textContent, element.textContent]);
+    new MutationObserver(record).observe(element.closest('.ss-auth'), { attributes: true, childList: true, characterData: true, subtree: true });
+  });
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('button', { name: 'Signed in' })).toBeVisible();
-  await expect(table(page)).toHaveAttribute('data-phase', 'success');
-  await expect(table(page)).toContainText('In step with the server');
   await page.waitForURL(/\/w(\/|$)/);
+  const steps = await page.evaluate(() => window.steps);
+  expect(steps.map(([phase]) => phase)).toContain('busy');
+  const settled = steps.filter(([phase, button, words]) => phase === 'success' && button === 'Signed in' && words.includes('In step with the server'));
+  expect(settled.length, 'the copy was shown in step, with the button saying so').toBeGreaterThan(0);
 });
 
 test('with reduced motion the app opens without waiting for the table', async ({ page, request }) => {

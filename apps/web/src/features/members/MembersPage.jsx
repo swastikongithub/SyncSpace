@@ -4,6 +4,7 @@ import { Copy } from 'lucide-react';
 import { can, INVITABLE_ROLES, ROLES } from '@syncspace/shared/roles';
 import { useAuth } from '../../app/auth.jsx';
 import { api, ApiError, fieldError, NetworkError } from '../../lib/api.js';
+import { copyText } from '../../lib/clipboard.js';
 import { invalidate } from '../../lib/resource.js';
 import { shortDateTime } from '../../lib/time.js';
 import { useAnnounce } from '../../ui/Announcer.jsx';
@@ -11,7 +12,7 @@ import { Button } from '../../ui/Button.jsx';
 import { Dialog } from '../../ui/Dialog.jsx';
 import { Notice } from '../../ui/Notice.jsx';
 import { PlyChip } from '../../ui/Ply.jsx';
-import { SelectField, TextField } from '../../ui/TextField.jsx';
+import { Select, SelectField, TextField } from '../../ui/TextField.jsx';
 import { useInvitations, useMembers } from '../data.js';
 import { useWorkspaceContext } from '../shell/WorkspaceLayout.jsx';
 
@@ -54,7 +55,7 @@ function InviteForm({ workspaceId }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <form onSubmit={submit} noValidate className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem_auto] sm:items-end">
+      <form onSubmit={submit} noValidate className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem_auto] sm:items-start">
         <TextField label="Email address" type="email" value={email} onChange={(e) => setEmail(e.target.value)} error={fieldError(error, 'email')} autoComplete="off" />
         <SelectField label="Role" value={role} onChange={(e) => setRole(e.target.value)}>
           {INVITABLE_ROLES.map((value) => (
@@ -63,7 +64,8 @@ function InviteForm({ workspaceId }) {
             </option>
           ))}
         </SelectField>
-        <Button type="submit" variant="primary" disabled={busy || !email.trim()}>
+        {/* In line with the fields, below where their labels sit, whether or not an error shows. */}
+        <Button type="submit" variant="primary" busy={busy} className="sm:mt-[1.875rem]">
           {busy ? 'Creating link…' : 'Create invite link'}
         </Button>
       </form>
@@ -81,7 +83,10 @@ function InviteForm({ workspaceId }) {
             <Button
               size="sm"
               className="h-10"
-              onClick={() => navigator.clipboard?.writeText(created.link).then(() => announce('Invite link copied.'))}
+              onClick={async () => {
+                if (await copyText(created.link)) announce('Invite link copied.');
+                else announce('This browser didn’t allow copying. Select the link and copy it.', { urgent: true });
+              }}
             >
               <Copy aria-hidden="true" size={16} /> Copy link
             </Button>
@@ -212,7 +217,7 @@ export function MembersPage() {
       </div>
 
       {manage && (
-        <section aria-labelledby="invite-heading" className="flex flex-col gap-4 rounded-lg bg-sheet p-5 shadow-sheet">
+        <section aria-labelledby="invite-heading" className="flex flex-col gap-4 rounded-sheet bg-sheet p-5 shadow-sheet">
           <h2 id="invite-heading" className="text-lg font-bold">
             Invite someone
           </h2>
@@ -225,7 +230,7 @@ export function MembersPage() {
           People in this workspace
         </h2>
         {members.status === 'error' && <p className="text-correction">{errorText(members.error, 'Members could not be loaded.')}</p>}
-        <ul className="flex flex-col divide-y divide-rule rounded-lg bg-sheet shadow-sheet">
+        <ul className="flex flex-col divide-y divide-rule rounded-sheet bg-sheet shadow-sheet">
           {members.data?.map((member) => {
             const self = member.user.id === user.id;
             return (
@@ -240,18 +245,18 @@ export function MembersPage() {
                       <label className="sr-only" htmlFor={`role-${member.user.id}`}>
                         Role for {member.user.name}
                       </label>
-                      <select
+                      <Select
                         id={`role-${member.user.id}`}
                         value={member.role}
                         onChange={(event) => changeRole(member, event.target.value)}
-                        className="h-10 rounded-md border border-rule-strong bg-sheet px-2 text-sm"
+                        className="h-10"
                       >
                         {ROLES.map((value) => (
                           <option key={value} value={value}>
                             {value[0].toUpperCase() + value.slice(1)}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                       {!self && (
                         <Button size="sm" variant="quiet" onClick={() => setRemoving(member)}>
                           Remove

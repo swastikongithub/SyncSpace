@@ -4,7 +4,7 @@ import { Button } from '../../ui/Button.jsx';
 /** A message placed where the document sheet would be. */
 export function SheetMessage({ title, children, actions }) {
   return (
-    <div className="mx-auto mt-6 max-w-[46rem] rounded-md bg-sheet px-6 py-10 shadow-sheet sm:px-12">
+    <div className="mx-auto mt-6 max-w-[46rem] rounded-sheet bg-sheet px-6 py-10 shadow-sheet sm:px-12">
       <h1 className="text-xl font-bold">{title}</h1>
       {children && <div className="mt-2 max-w-prose text-graphite">{children}</div>}
       {actions && <div className="mt-6 flex flex-wrap gap-2">{actions}</div>}
@@ -14,7 +14,7 @@ export function SheetMessage({ title, children, actions }) {
 
 export function LoadingSheet() {
   return (
-    <div aria-busy="true" className="mx-auto mt-6 max-w-[46rem] rounded-md bg-sheet px-6 py-12 shadow-sheet sm:px-16">
+    <div aria-busy="true" className="mx-auto mt-6 max-w-[46rem] rounded-sheet bg-sheet px-6 py-12 shadow-sheet sm:px-16">
       <p className="sr-only">Loading the document…</p>
       <div aria-hidden="true" className="flex flex-col gap-4">
         <div className="h-9 w-2/3 rounded bg-ink/7" />

@@ -43,6 +43,7 @@ Concept A also supplies a natural, period-true palette. Multi-part forms come in
 
 - **Literata** (variable, with optical sizes) for everything a person *writes*: document titles and body. It was drawn for long reading on screens, and its optical-size axis lets the same family serve 17 px body and 44 px titles.
 - **Atkinson Hyperlegible Next** (variable) for everything the *interface* says. It was designed for low-vision legibility, which suits a product whose status messages must be read correctly at a glance.
+- One scale for the interface: 13, 14, 16, 18, 22, 28 and 32 px (`--text-*` in `styles/app.css`). 16 px is the ordinary size; 14 px is for secondary lines.
 - Two clearly distinct families: serif = your words, sans = the system talking. No monospace UI labels; code blocks use the system monospace stack.
 
 **Layout concepts compared (ASCII).**
@@ -68,6 +69,8 @@ Option 3, editor with a floating status pill (rejected)
   obscures text on small screens.
 ```
 
+Depth: two levels only. A sheet *lies* on the desk (a hairline and a contact shadow, 3 px corners); a menu, dialog or message is *lifted* off it (`shadow-lifted`, 6 px corners). Nothing else casts a shadow.
+
 Alignment: document text is left-aligned with a fixed measure (≈ 68 characters). Interface text is left-aligned; nothing is centred except empty states.
 
 **Principles.**
@@ -91,7 +94,7 @@ Alignment: document text is left-aligned with a fixed measure (≈ 68 characters
 
 ## 5. Interaction model
 
-- **The copies rail** (desktop: right column; mobile: a sheet opened from the header mark) lists *This device*, *Server*, and each collaborator present, each with a precise state:
+- **The copies rail** (desktop: right column; mobile: a dialog opened from the document bar) shows the copies as a pile of small sheets: one page when they agree, with this device's sheet slipped out, in violet, while it holds unsent changes. A collaborator's sheet, in their colour, slips the other way while theirs do. Beside the pile, in words, *This device*, *Server*, and each collaborator present have a precise state:
 
   | Replica | States |
   |---|---|
@@ -100,13 +103,24 @@ Alignment: document text is left-aligned with a fixed measure (≈ 68 characters
   | Collaborator | Editing · Has unsent changes (from their presence) |
 
 - **Wet ink.** Paragraphs edited since the server last confirmed get a carbon mark in the margin. The mark clears per paragraph as acknowledgements arrive. Offline, the marks show exactly which paragraphs exist only here.
-- **Offline is not an error.** The banner is informational ("Offline. Your edits are saved on this device and will sync when you reconnect."). Editing is never blocked for documents that are on the device. Documents not on the device say so plainly.
+- **Offline is not an error.** The note is informational and sits inside the header, so losing the connection never moves the page. It counts *documents* with unsent edits; the exact number of *edits* is said in one place, the open document's own status. Editing is never blocked for documents that are on the device. Documents not on the device say so plainly.
 - **Restores and recoveries are announced**, with who did them and how to undo (restore the "Before restoring…" version).
+- **Failures stay.** A message that something failed remains until it is dismissed, because it may say what to do next. News leaves after five seconds.
+- **Unavailable actions say why**, and the keyboard can reach them ("Needs a connection").
 - **Keyboard:** ⌘/Ctrl-K search, ⌘/Ctrl-S shows status (there is nothing to save manually), Escape closes panels. Every control is reachable by Tab, with a visible 2 px carbon focus ring.
 
 ## 6. Motion and reduced motion
 
-The registration snap (≈ 240 ms ease-out) and the drying of wet-ink marks (≈ 300 ms) are the only non-user-triggered motion. Panels open in 150 ms. With `prefers-reduced-motion: reduce`, every transition is instant and the state is shown in its final position.
+Shared motion is GSAP (`src/ui/motion.js`), and every movement starts from wherever the last one left off, so all of it can be interrupted.
+
+| What | Time | Movement |
+|---|---|---|
+| Copies slipping out of line or back (the marks and the pile) | 240 ms | The only movement nobody asked for |
+| A menu | 140 ms in, 100 ms out | Grows from the corner nearest its button |
+| A dialog | 200 ms in, closes at once | Fades in with an 8 px rise; the shade fades with it |
+| The message at the bottom | 200 ms in, 140 ms out | Rises, and leaves the way it came |
+
+Anything opened from the keyboard, including search, appears at once. Buttons answer a press immediately, with no transition. With `prefers-reduced-motion: reduce`, copies jump to their place and the rest only fades. The sign-in and landing pages still have their own CSS and spring motion; it moves to GSAP as those pages are reworked. The wet-ink marks do not yet fade when they dry.
 
 ## 7. Contrast verification
 

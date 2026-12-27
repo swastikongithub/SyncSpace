@@ -14,7 +14,7 @@ function Toast({ toast, shown, onDismiss }) {
   // A popover, shown anew for each message, lies above a dialog that is open; otherwise what went
   // wrong in the dialog would be said behind its shade.
   useLayoutEffect(() => {
-    if (!toast) return;
+    if (!toast || !place.current.showPopover) return; // older browsers: an ordinary box, still readable
     if (place.current.matches(':popover-open')) place.current.hidePopover();
     place.current.showPopover();
   }, [toast]);
@@ -27,7 +27,7 @@ function Toast({ toast, shown, onDismiss }) {
         ref.current,
         shown
           ? { autoAlpha: 1, y: 0, duration: TIME.panel }
-          : { autoAlpha: 0, y: away, duration: TIME.menu, onComplete: () => place.current?.hidePopover() },
+          : { autoAlpha: 0, y: away, duration: TIME.menu, onComplete: () => place.current?.hidePopover?.() },
       );
     },
     { dependencies: [shown] },

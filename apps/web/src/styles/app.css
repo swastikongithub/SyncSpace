@@ -3,26 +3,6 @@
 @import '@fontsource-variable/literata/opsz-italic.css';
 @import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
 
-/* Georgia at Literata's width and height, so a title keeps its lines when Literata arrives. */
-@font-face {
-  font-family: 'Literata Fallback';
-  font-weight: 100 599;
-  src: local('Georgia');
-  size-adjust: 103.9%;
-  ascent-override: 113.6%;
-  descent-override: 29.8%;
-  line-gap-override: 0%;
-}
-@font-face {
-  font-family: 'Literata Fallback';
-  font-weight: 600 900;
-  src: local('Georgia Bold'), local('Georgia-Bold');
-  size-adjust: 93.8%;
-  ascent-override: 125.8%;
-  descent-override: 33%;
-  line-gap-override: 0%;
-}
-
 /* ---------------------------------------------------------------------------------------
    Tokens. Named for the carbon-copy concept (see docs/design.md):
    desk = the surface around documents, sheet = the document, ink = text,
@@ -130,7 +110,7 @@
   --color-ply: var(--ply);
   --color-ply-ink: var(--ply-ink);
   --font-ui: 'Atkinson Hyperlegible Next Variable', 'Segoe UI', system-ui, sans-serif;
-  --font-writing: 'Literata Variable', 'Literata Fallback', 'Iowan Old Style', Georgia, serif;
+  --font-writing: 'Literata Variable', 'Iowan Old Style', Georgia, serif;
   --font-code: ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace;
   --shadow-sheet: var(--shadow-sheet);
   --shadow-lifted: var(--shadow-lifted);

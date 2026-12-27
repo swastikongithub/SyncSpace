@@ -1,5 +1,5 @@
-// "On a laptop and a phone": real screenshots of the app, and the place where a Spline scene of
-// the same devices is shown when one has been published (VITE_SPLINE_SCENE_URL). Without a scene
+// "The same page on a laptop and a phone": real screenshots of the app, and the place where a
+// Spline scene of the same devices is shown when one has been published (VITE_SPLINE_SCENE_URL). Without a scene
 // URL nothing from Spline is downloaded and the screenshots are the section. See
 // docs/landing-page-design.md, "Spline".
 import { Component, lazy, Suspense, useEffect, useRef, useState } from 'react';
@@ -21,31 +21,27 @@ class SceneBoundary extends Component {
   }
 }
 
+/** One picture per theme; only the one on show is downloaded. */
+function Shot({ name, ...image }) {
+  return ['light', 'dark'].map((theme) => (
+    <img key={theme} {...image} src={`/landing/${name}-${theme}.webp`} loading="lazy" decoding="async" className={`ss-shot-${theme}`} />
+  ));
+}
+
 function Screenshots() {
   return (
-    <div className="ss-devices-proofs">
-      <figure className="ss-proof ss-proof-laptop">
-        <img
-          src="/landing/laptop-editor.webp"
+    <div className="ss-shots">
+      <div className="ss-shot-laptop">
+        <Shot
+          name="laptop"
           width="1440"
           height="900"
-          loading="lazy"
-          decoding="async"
-          alt="SyncSpace on a laptop: a document open for editing, with a collaborator’s named caret and the Copies panel listing this device, the server and the people here now."
+          alt="SyncSpace on a laptop: a document open for editing beside the list of documents and the Copies panel, which says the server has all your changes and who else is here."
         />
-        <figcaption>On a laptop: the document, and every copy’s state beside it.</figcaption>
-      </figure>
-      <figure className="ss-proof ss-proof-phone">
-        <img
-          src="/landing/phone-editor.webp"
-          width="780"
-          height="1688"
-          loading="lazy"
-          decoding="async"
-          alt="SyncSpace on a phone: the same editor with its formatting toolbar and the sync status in the header."
-        />
-        <figcaption>On a phone: the same editor, the same status.</figcaption>
-      </figure>
+      </div>
+      <div className="ss-shot-phone">
+        <Shot name="phone" width="780" height="1688" alt="The same document on a phone that is offline. Its status says: Saved on this device only." />
+      </div>
     </div>
   );
 }
@@ -76,19 +72,30 @@ function SplineSlot() {
   );
 }
 
+const FACTS = [
+  ['People', 'Make people owners, editors or viewers. Each gets a link that works once, for their email address.'],
+  ['Writing', 'Headings, lists, checklists, quotes, code and links.'],
+  ['Search', 'Finds words in every document you can open. Offline, it searches the titles kept on your device.'],
+  ['Trash', 'A document in the trash can be restored until an owner deletes it for good.'],
+  ['Shared computers', 'When you sign out, choose whether your copies stay on the device or are erased.'],
+];
+
 export function DevicesSection() {
   return (
-    <section id="devices" aria-labelledby="devices-title" className="ss-devices">
-      <div className="ss-band-inner">
-        <h2 id="devices-title" className="ss-h2">
-          The same page on a laptop and a phone.
-        </h2>
-        <p className="ss-devices-lede">
-          SyncSpace runs in the browser on both, and keeps working when either one drops off the network.
-          {SPLINE_SCENE_URL ? '' : ' These are screenshots of the app as it is today.'}
-        </p>
-        {SPLINE_SCENE_URL ? <SplineSlot /> : <Screenshots />}
-      </div>
+    <section id="app" aria-labelledby="app-title" className="ss-app">
+      <h2 id="app-title" className="ss-h2">
+        The same page on a laptop and a phone
+      </h2>
+      <p className="ss-app-lede">SyncSpace runs in the browser, and can be installed. This phone has just lost its connection.</p>
+      {SPLINE_SCENE_URL ? <SplineSlot /> : <Screenshots />}
+      <dl className="ss-facts">
+        {FACTS.map(([term, fact]) => (
+          <div key={term}>
+            <dt>{term}</dt>
+            <dd>{fact}</dd>
+          </div>
+        ))}
+      </dl>
     </section>
   );
 }

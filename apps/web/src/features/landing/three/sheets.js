@@ -1,15 +1,12 @@
 // Builds the light table's objects: the glass, one sheet per copy (with the shadow it casts when
-// lifted), and three proof sheets for history. Plain three.js objects owned by the scene component,
-// which updates them every frame and disposes of them on unmount.
+// lifted), and smaller proofs of earlier versions. Plain three.js objects; the engine moves them.
 import { ExtrudeGeometry, Group, Mesh, PlaneGeometry, Shape } from 'three/webgpu';
-import { ROWS } from '../choreography.js';
-import { CONTENT, layoutRows } from '../animator.js';
+import { PAPER, SHEET_IDS, SHEET_SPECS, VERSION_IDS, VERSION_SPECS } from '../sheet-specs.js';
 import { createDeskMaterial, createPadMaterial, createShadowMaterial, createSheetMaterial } from './materials.js';
-import { SHEET_SPECS } from '../sheet-specs.js';
+import { createPageTexture } from './page-texture.js';
 
 const DEG = Math.PI / 180;
-
-export const TABLE_SIZE = [1.78, 2.08];
+const TABLE_SIZE = [2.3, 1.94];
 const PAD_THICKNESS = 0.04;
 
 function padGeometry([width, height], depth) {
@@ -29,121 +26,83 @@ function padGeometry([width, height], depth) {
   return new ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 6 });
 }
 
-function sheetGeometry([cx, cy, hw, hh], margin = 0) {
-  const geometry = new PlaneGeometry((hw + margin) * 2, (hh + margin) * 2, 16, 24);
-  geometry.translate(cx, cy, 0);
+/** The paper and the strip its tab stands in, with the paper's middle at the origin. */
+function sheetGeometry(margin = 0) {
+  const geometry = new PlaneGeometry(PAPER.width + margin * 2, PAPER.height + PAPER.tab + margin * 2, 12, 20);
+  geometry.translate(0, PAPER.tab / 2, 0);
   return geometry;
 }
 
-function createSheet(id) {
-  const spec = SHEET_SPECS[id];
-  const { material, uniforms } = createSheetMaterial(spec);
-  const mesh = new Mesh(sheetGeometry(spec.paperRect), material);
+function flat(mesh, order) {
   mesh.rotation.x = -Math.PI / 2;
-  mesh.renderOrder = 2;
+  mesh.renderOrder = order;
   const holder = new Group();
-  holder.name = `sheet-${id}`;
   holder.add(mesh);
-
-  const shadowParts = createShadowMaterial(spec.paperRect);
-  const shadowMesh = new Mesh(sheetGeometry(spec.paperRect, 0.25), shadowParts.material);
-  shadowMesh.rotation.x = -Math.PI / 2;
-  shadowMesh.renderOrder = 1;
-  const shadow = new Group();
-  shadow.add(shadowMesh);
-
-  return { id, spec, holder, mesh, uniforms, shadow, shadowUniforms: shadowParts.uniforms };
+  return holder;
 }
 
-export function createTableScene() {
+/** @param {number} order  its place in the pile, from the bottom */
+function createSheet(spec, order, pixels) {
+  const page = createPageTexture(pixels, spec);
+  const { material, uniforms } = createSheetMaterial(spec, page.texture);
+  const mesh = new Mesh(sheetGeometry(), material);
+  const shadowParts = createShadowMaterial();
+  const shadowMesh = new Mesh(sheetGeometry(0.25), shadowParts.material);
+  const holder = flat(mesh, order * 2 + 1);
+  const shadow = flat(shadowMesh, order * 2);
+  return {
+    page,
+    mesh,
+    holder,
+    shadow,
+    uniforms,
+    /** Puts the sheet where `pose` says. */
+    place({ x, z, turn, lift, visible = 1, scale = 1 }) {
+      // Copies in line lie flat on each other; drawing order, not height, says which is on top.
+      holder.position.set(x, 0.001 + lift, z);
+      holder.rotation.y = -turn * DEG;
+      holder.scale.setScalar(scale);
+      holder.visible = visible > 0.002;
+      uniforms.visible.value = visible;
+      uniforms.curl.value = Math.min(lift * 1.4, 0.4);
+      // Its shadow falls away from the room light and softens with height.
+      shadow.position.set(x + lift * 0.28, 0.0006, z + lift * 0.2);
+      shadow.rotation.y = -turn * DEG;
+      shadow.visible = lift > 0.002 && visible > 0.002;
+      shadowParts.uniforms.amount.value = Math.min(lift * 3, 0.32) * visible;
+      shadowParts.uniforms.blur.value = 0.012 + lift * 0.35;
+    },
+    dispose() {
+      page.texture.dispose();
+    },
+  };
+}
+
+export function createTableScene({ pixels }) {
   const root = new Group();
 
-  // The light pad: a rounded slab whose top face is the glass, on a desk that catches its light.
   const padParts = createPadMaterial({ size: TABLE_SIZE });
   const pad = new Mesh(padGeometry(TABLE_SIZE, PAD_THICKNESS), padParts.material);
   pad.rotation.x = -Math.PI / 2;
   pad.position.y = -PAD_THICKNESS;
-  root.add(pad);
-
   const deskParts = createDeskMaterial({ size: TABLE_SIZE });
   const desk = new Mesh(new PlaneGeometry(9, 9), deskParts.material);
   desk.rotation.x = -Math.PI / 2;
   desk.position.y = -PAD_THICKNESS;
-  root.add(desk);
+  root.add(pad, desk);
 
-  const sheets = Object.fromEntries(Object.keys(SHEET_SPECS).map((id) => [id, createSheet(id)]));
-  for (const sheet of Object.values(sheets)) {
-    root.add(sheet.shadow);
-    root.add(sheet.holder);
-  }
-
-  const caretSlots = (rowId) => ROWS.findIndex((row) => row.id === rowId);
+  const sheets = {
+    ...Object.fromEntries(VERSION_IDS.map((id, index) => [id, createSheet(VERSION_SPECS[id], index + 1, Math.round(pixels * 0.75))])),
+    ...Object.fromEntries(SHEET_IDS.map((id, index) => [id, createSheet(SHEET_SPECS[id], index + 1 + VERSION_IDS.length, pixels)])),
+  };
+  for (const sheet of Object.values(sheets)) root.add(sheet.shadow, sheet.holder);
 
   return {
     root,
     sheets,
 
-    /** Copies the animator's current values into transforms and uniforms. */
-    update(animator, { pitch }) {
-      for (const [id, sheet] of Object.entries(sheets)) {
-        const state = animator.sheets[id];
-        const t = state.transform;
-        const visible = Math.max(0, Math.min(1, state.visible.value));
-        const versionIndex = id.startsWith('v') ? Number(id.slice(1)) - 1 : -1;
-
-        let lift = t.lift.value;
-        let x = t.x.value;
-        let z = t.z.value;
-        let turn = t.turn.value;
-        let scale = 1;
-        if (versionIndex >= 0) {
-          // Earlier versions slide out from under the stack as smaller proofs, oldest at the top.
-          scale = 0.42;
-          x = -0.52 + (1 - visible) * 0.5;
-          z = -0.63 + versionIndex * 0.63;
-          lift = 0.002 + versionIndex * 0.001;
-          turn = [-2.5, 1.4, -0.8][versionIndex] * visible;
-        }
-
-        sheet.holder.scale.setScalar(scale);
-        sheet.holder.position.set(x, sheet.spec.level + lift, z);
-        sheet.holder.rotation.y = -turn * DEG;
-        sheet.mesh.visible = visible > 0.002;
-        sheet.uniforms.visible.value = visible;
-        sheet.uniforms.curl.value = Math.min(lift * 1.4, 0.4);
-        sheet.uniforms.pitch.value = pitch;
-
-        // A lifted sheet's shadow falls away from the room light and softens with height.
-        const shadowLift = versionIndex >= 0 ? 0 : lift;
-        sheet.shadow.position.set(x + shadowLift * 0.28, 0.0006, z + shadowLift * 0.2);
-        sheet.shadow.rotation.y = -turn * DEG;
-        sheet.shadow.visible = shadowLift > 0.004 && visible > 0.002;
-        sheet.shadowUniforms.amount.value = Math.min(shadowLift * 2.4, 0.3) * visible;
-        sheet.shadowUniforms.blur.value = 0.015 + shadowLift * 0.4;
-
-        const rows = layoutRows(state);
-        rows.forEach((row, index) => {
-          sheet.uniforms.rows.array[index].set(row.y, row.halfHeight, row.length, row.density * visible);
-          sheet.uniforms.wetness.array[index].x = row.wet;
-        });
-
-        // Carets are printed once, on the server's film, so their colour stays true.
-        if (id === 'key') {
-          animator.caretRows.forEach((rowId, index) => {
-            const slot = rowId ? caretSlots(rowId) : -1;
-            const caret = sheet.uniforms.carets.array[index];
-            if (slot < 0) {
-              caret.set(0, 0, 0, 0);
-              return;
-            }
-            const row = rows[slot];
-            caret.set(CONTENT.left + row.length + 0.007, row.y, animator.carets[index].value * row.density, 0);
-          });
-        }
-      }
-    },
-
-    setColours({ surround, spill, spillStrength, glow, grid, bezel, metal }) {
+    setColours({ surround, spill, spillStrength, glow, grid, bezel, metal, paper }) {
+      for (const sheet of Object.values(sheets)) sheet.uniforms.light.value = paper;
       deskParts.uniforms.surround.value.set(surround);
       deskParts.uniforms.spill.value.set(spill);
       deskParts.uniforms.strength.value = spillStrength;
@@ -154,6 +113,7 @@ export function createTableScene() {
     },
 
     dispose() {
+      Object.values(sheets).forEach((sheet) => sheet.dispose());
       root.traverse((object) => {
         if (object.isMesh) {
           object.geometry.dispose();

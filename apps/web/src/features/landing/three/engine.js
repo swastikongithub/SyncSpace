@@ -1,193 +1,300 @@
-// The light table's imperative side: the objects in the scene, the animator moving them, the
-// camera, the droplets, and the visitor's drag. React (LightTable.jsx) creates one engine per
-// renderer, forwards events and story changes to it, and asks it each frame whether another frame
-// is needed; everything that mutates three.js objects lives here.
+// The light table's imperative side: the sheets, the camera, the ink in transit and the visitor's
+// drag. React (LightTable.jsx) makes one engine per renderer and passes it the stage's state;
+// GSAP moves everything, from wherever it is, and asks for a frame whenever something has moved.
+import gsap from 'gsap';
 import { Plane, Raycaster, Vector2, Vector3 } from 'three/webgpu';
-import { createAnimator, layoutTargets, retarget } from '../animator.js';
-import { chapterTargets, reconnectFlow } from '../choreography.js';
-import { SHEET_SPECS } from '../sheet-specs.js';
-import { CameraRig } from './camera.js';
+import { pose, SHEET_IDS, SHEET_SPECS, TIMING, VERSION_IDS } from '../sheet-specs.js';
+import { blankPage } from '../stage-store.js';
+import { caretAt, rangeRects } from '../text-layout.js';
+import { aim, viewFor } from './camera.js';
 import { createDroplets, FLOW } from './droplets.js';
+import { fontsReady, layout, measure, toSheet, toSheetSize } from './page-texture.js';
 import { createTableScene } from './sheets.js';
 
-/** The scattered pile the page opens with, before the copies settle into register. */
-function openingTargets(targets) {
-  const scatter = { key: [0, 0, 0, 0], you: [0.06, 0.05, -7, 0.1], ana: [-0.05, -0.04, 5.5, 0.06], ben: [0.03, -0.06, -3.2, 0.13] };
-  return {
-    ...targets,
-    sheets: Object.fromEntries(
-      Object.entries(targets.sheets).map(([id, sheet]) => {
-        const [x, z, turn, lift] = scatter[id];
-        return [id, { ...sheet, transform: { x, z, turn, lift } }];
-      }),
-    ),
-  };
+/** How many droplets this device simulates: fewer on the WebGL fallback and on small screens. */
+function dropletCount(renderer, narrow) {
+  if (!renderer.backend.isWebGPUBackend) return narrow ? 2048 : 4096;
+  return narrow ? 6144 : 12288;
 }
 
-/** How many droplets this device simulates: fewer on the WebGL fallback and on small screens. */
-function dropletCount(renderer) {
-  const small = window.matchMedia('(max-width: 640px), (pointer: coarse)').matches;
-  if (!renderer.backend.isWebGPUBackend) return small ? 2048 : 4096;
-  return small ? 6144 : 12288;
-}
+/** Earlier versions slide out from under the pile as smaller proofs, the older one at the top. */
+const PROOF = (index) => ({ x: -0.72, z: -0.4 + index * 0.92, turn: [-2, 1.2][index], lift: 0 });
 
 const now = () => performance.now() / 1000;
+const clamp = gsap.utils.clamp;
 
 export class LightTableEngine {
-  constructor(renderer, { pitch, framing }) {
+  constructor(renderer, { narrow }) {
     this.renderer = renderer;
-    this.pitch = pitch;
-    this.animator = createAnimator();
-    this.table = createTableScene();
-    this.rig = new CameraRig(framing === 'sheets' ? 0.97 : 1.2);
-    this.droplets = createDroplets(dropletCount(renderer));
-    this.table.root.add(this.droplets.sprite);
+    this.narrow = narrow;
+    this.listener = () => {};
+    this.requestFrame = () => this.listener();
+    this.table = createTableScene({ pixels: narrow ? 768 : 1024 });
     this.root = this.table.root;
-    this.pointer = { x: 0, y: 0 };
-    this.flow = null; // { start, source, copies } while droplets are in the air
-    this.previous = null;
+    this.droplets = createDroplets(dropletCount(renderer, narrow));
+    this.root.add(this.droplets.sprite);
+
+    this.poses = {
+      ...Object.fromEntries(SHEET_IDS.map((id) => [id, { x: 0, z: 0, turn: 0, lift: 0, visible: 1, scale: 1 }])),
+      ...Object.fromEntries(VERSION_IDS.map((id, index) => [id, { ...PROOF(index), x: -0.2, visible: 0, scale: 0.58 }])),
+    };
+    this.view = {};
+    this.lean = { px: 0, py: 0 };
+    this.drawn = {}; // sheet id -> { print, layout, text }: what its texture holds
+    this.state = null;
+    this.flow = null; // a reconnection being shown: { id, start, source, to, timeline }
     this.drag = null;
     this.raycaster = new Raycaster();
     this.ndc = new Vector2();
     this.glass = new Plane(new Vector3(0, 1, 0), 0);
     this.hit = new Vector3();
+
+    void fontsReady().then(() => {
+      if (this.disposed || !this.state) return;
+      this.drawn = {};
+      this.print(this.state);
+      this.requestFrame();
+    });
+  }
+
+  /** Calls `listener` whenever something has moved or changed and needs drawing. */
+  onChange(listener) {
+    this.listener = listener;
   }
 
   setColours(colours) {
     this.table.setColours(colours);
   }
 
-  /** Follows the story. The first call opens with the copies scattered unless `motion` is false. */
-  show(state, { motion }) {
-    const targets = chapterTargets(state);
-    const t = now();
-    if (this.previous === null) {
-      if (motion) this.animator.setTargets(openingTargets(targets), t, { instant: true });
-      this.animator.setTargets(targets, t, { instant: !motion });
-      this.rig.setPreset(targets.camera, !motion);
-      this.previous = state;
+  /** Moves some values to `to`, or puts them there when motion is off. */
+  move(target, to, options) {
+    if (!this.motion) {
+      gsap.killTweensOf(target);
+      Object.assign(target, to);
+      this.requestFrame();
       return;
     }
-    const reconnect = motion ? reconnectFlow(this.previous, state) : null;
-    if (reconnect) {
-      // The droplets carry the rows; receiving copies print them as they land.
-      this.animator.hold(reconnect.holds, t);
-      const layout = layoutTargets(reconnect.layoutFrom);
-      const u = this.droplets.uniforms;
-      this.droplets.setRows('source', reconnect.rows.map((index) => layout[index]));
-      this.droplets.setRows('return', reconnect.returnRows.map((index) => layout[index]));
-      u.wetInk.value.set(SHEET_SPECS[reconnect.source].wet);
-      u.inkA.value.set(SHEET_SPECS[reconnect.copies[0]].ink);
-      u.inkB.value.set(SHEET_SPECS[reconnect.copies[1]].ink);
-      this.flow = { start: t, source: reconnect.source, copies: reconnect.copies };
-    } else if (state.chapter !== this.previous.chapter) {
-      this.flow = null;
-    }
-    this.animator.setTargets(targets, t, { instant: !motion });
-    this.rig.setPreset(targets.camera, !motion);
-    this.previous = state;
+    gsap.to(target, { ...to, overwrite: true, onUpdate: this.requestFrame, ...options });
   }
 
-  // ---- Pointer --------------------------------------------------------------------------
+  // ---- What the pages say --------------------------------------------------------------
 
-  aim(camera, x, y) {
+  printSheet(id, page) {
+    const print = JSON.stringify([page.text, page.unsent, page.arriving]);
+    if (this.drawn[id]?.print !== print) {
+      this.table.sheets[id].page.draw(page);
+      this.drawn[id] = { print, text: page.text, layout: layout(page.text) };
+    }
+  }
+
+  /** Whether your copy lies exactly on the other two, hiding them, so they need not be redrawn. */
+  hidesOthers(state) {
+    const { you } = this.poses;
+    return !this.flow && !this.drag && !state.lifted && !SHEET_IDS.some((id) => state.pages[id].slipped) && you.lift === 0 && !gsap.isTweening(you);
+  }
+
+  print(state) {
+    const covered = this.hidesOthers(state);
+    for (const id of SHEET_IDS) {
+      if (covered && id !== 'you' && this.drawn[id]) continue;
+      const page = state.pages[id];
+      this.printSheet(id, page);
+      ['you', 'ana'].forEach((who, index) => {
+        const caret = page.carets.find((candidate) => candidate.who === who);
+        const at = caret && caretAt(this.drawn[id].layout, page.text, caret.index, measure);
+        const slot = this.table.sheets[id].uniforms.carets.array[index];
+        if (at) slot.set(...toSheet(at.x + 3, at.top + at.height / 2), toSheetSize(at.height / 2), 1);
+        else slot.set(0, 0, 0, 0);
+      });
+    }
+    state.versions.forEach((text, index) => this.printSheet(VERSION_IDS[index], blankPage(text)));
+  }
+
+  /** Lines of some of a page's text, as [middle y, half height, length, left x] on its sheet. */
+  lines(id, ranges) {
+    const { layout: laidOut, text } = this.drawn[id];
+    return ranges
+      .flatMap(([from, to]) => rangeRects(laidOut, text, from, to, measure))
+      .map(({ x0, x1, top, height }) => {
+        const [x, y] = toSheet(x0, top + height / 2);
+        return [y, toSheetSize(12), toSheetSize(x1 - x0), x];
+      });
+  }
+
+  // ---- The story -------------------------------------------------------------------------
+
+  /** Follows the stage's state. */
+  show(state, { motion }) {
+    const previous = this.state;
+    this.motion = motion && previous !== null;
+    this.state = state;
+
+    this.print(state);
+    // The marks for travelling ink are gone from the pages before the ink's own values reset.
+    if (this.flow && state.flow?.id !== this.flow.id) this.endFlow();
+    if (state.flow && !this.flow && this.motion) this.startFlow(state.flow, state);
+
+    for (const id of SHEET_IDS) {
+      if (this.flow?.source === id || (this.drag && id === 'you')) continue;
+      this.settle(id, this.target(id), { duration: 0.75, ease: 'power3.out' });
+    }
+    VERSION_IDS.forEach((id, index) => {
+      const out = index < state.versions.length;
+      const to = { ...PROOF(index), x: out ? PROOF(index).x : -0.2, visible: out ? 1 : 0 };
+      this.settle(id, to, { duration: 0.7, delay: out ? index * 0.07 : 0, ease: 'power3.out' });
+    });
+    const view = viewFor(state, this.narrow);
+    if (view !== this.viewing) {
+      this.viewing = view;
+      this.move(this.view, view, { duration: 1.1, ease: 'power2.inOut' });
+    }
+    this.requestFrame();
+  }
+
+  target(id) {
+    const { pages, lifted, chapter } = this.state;
+    return pose(id, { slipped: pages[id].slipped, lifted: lifted && id === 'you', narrow: this.narrow, aside: chapter === 'history' });
+  }
+
+  /** Sends a sheet somewhere, unless it is there or already on its way. */
+  settle(id, to, options) {
+    const key = JSON.stringify(to);
+    if (this.poses[id].bound === key && this.motion) return;
+    this.poses[id].bound = key;
+    this.move(this.poses[id], to, options);
+  }
+
+  /**
+   * A copy reconnected: its unsent ink travels to the server, whose tab holds its colour, and goes
+   * on to the other copy; what it had missed comes back. Once the server has stored the words they
+   * turn black, and the copy slides back into line.
+   */
+  startFlow({ id, source, to }, state) {
+    const ink = (name) => this.table.sheets[name].uniforms;
+    const { uniforms } = this.droplets;
+    uniforms.wetInk.value.set(SHEET_SPECS[source].wet);
+    uniforms.serverInk.value.set(SHEET_SPECS[to].wet);
+    this.droplets.setRows('source', this.lines(source, state.pages[source].unsent));
+    this.droplets.setRows('return', this.lines(source, state.pages[source].arriving));
+    for (const sheet of ['key', source, to]) ink(sheet).arrived.value = 0;
+    ink('key').arrivingInk.value.set(SHEET_SPECS[source].wet);
+    ink(to).arrivingInk.value.set(SHEET_SPECS[source].wet);
+    ink(source).arrivingInk.value.set(SHEET_SPECS[to].wet);
+    ink('key').carriedInk.value.set(SHEET_SPECS[source].wet);
+
+    const timeline = gsap
+      .timeline({ defaults: { duration: 0.5, ease: 'power2.out', overwrite: false }, onUpdate: this.requestFrame })
+      .to(ink('key').arrived, { value: 1 }, TIMING.toServer)
+      .to(ink('key').carrying, { value: 1, duration: 0.3 }, TIMING.toServer - 0.2)
+      .to(ink(source).arrived, { value: 1 }, TIMING.fromServer)
+      .to(ink(to).arrived, { value: 1 }, TIMING.toCopies)
+      // Stored: the server's tab is clear again, and your words are no longer waiting.
+      .to([ink('key').carrying, ink(source).wetness], { value: 0, duration: 0.4 }, TIMING.stored)
+      .to(this.poses[source], { x: 0, z: 0, turn: 0, lift: 0, duration: 0.8, ease: 'power3.inOut' }, TIMING.backInLine);
+    this.flow = { id, source, to, start: now(), timeline };
+  }
+
+  endFlow() {
+    const { source, timeline } = this.flow;
+    timeline.kill();
+    this.flow = null;
+    this.poses[source].bound = null;
+    for (const id of SHEET_IDS) {
+      this.table.sheets[id].uniforms.arrived.value = 1;
+      this.table.sheets[id].uniforms.wetness.value = 1;
+      this.table.sheets[id].uniforms.carrying.value = 0;
+    }
+  }
+
+  // ---- Pointer ---------------------------------------------------------------------------
+
+  aimRay(camera, x, y) {
     this.ndc.set(x, y);
     this.raycaster.setFromCamera(this.ndc, camera);
   }
 
   /** Whether the pointer (normalised device coordinates) is over your copy. */
   overYourCopy(camera, x, y) {
-    this.aim(camera, x, y);
+    this.aimRay(camera, x, y);
     return this.raycaster.intersectObject(this.table.sheets.you.mesh, false).length > 0;
   }
 
-  /** Starts dragging your copy if the pointer is on it. Returns true when a drag began. */
+  /** Picks your copy up where the pointer is, even while it is moving. True when it did. */
   startDrag(camera, x, y) {
     if (!this.overYourCopy(camera, x, y) || !this.raycaster.ray.intersectPlane(this.glass, this.hit)) return false;
-    this.drag = { x: this.hit.x, z: this.hit.z };
+    const { you } = this.poses;
+    gsap.killTweensOf(you);
+    this.drag = { x: this.hit.x - you.x, z: this.hit.z - you.z };
+    this.print(this.state); // the copies beneath are about to show
+    gsap.to(you, { lift: 0.14, duration: 0.2, onUpdate: this.requestFrame });
     return true;
   }
 
+  /** The copy is the pointer while held; past the edge of the table it follows more and more slowly. */
   moveDrag(camera, x, y) {
     if (!this.drag) return;
-    this.aim(camera, x, y);
+    this.aimRay(camera, x, y);
     if (!this.raycaster.ray.intersectPlane(this.glass, this.hit)) return;
-    const dx = Math.max(-0.35, Math.min(0.35, this.hit.x - this.drag.x));
-    const dz = Math.max(-0.35, Math.min(0.35, this.hit.z - this.drag.z));
-    const transform = this.animator.sheets.you.transform;
-    retarget(transform.x, dx, 0);
-    retarget(transform.z, dz, 0);
-    retarget(transform.turn, Math.max(-9, Math.min(9, dx * 24)), 0);
-    retarget(transform.lift, 0.06 + Math.hypot(dx, dz) * 0.25, 0);
+    const held = (value, limit) => (Math.abs(value) <= limit ? value : Math.sign(value) * (limit + (Math.abs(value) - limit) * 0.2));
+    const { you } = this.poses;
+    you.x = held(this.hit.x - this.drag.x, 0.6);
+    you.z = held(this.hit.z - this.drag.z, 0.3);
+    you.turn = clamp(-7, 7, you.x * 9);
   }
 
-  /** Lets go: your copy returns to wherever the story puts it. */
-  endDrag(state) {
+  /** Let go, it goes back to wherever the story has it. */
+  endDrag() {
     if (!this.drag) return;
     this.drag = null;
-    this.animator.setTargets(chapterTargets(state), now());
+    this.poses.you.bound = null;
+    // It was held, so it lands with a little give; put back by a button, it doesn't.
+    this.settle('you', this.target('you'), { duration: 0.55, ease: 'back.out(1.3)' });
   }
 
   setPointer(x, y) {
-    this.pointer.x = x;
-    this.pointer.y = y;
+    this.move(this.lean, { px: x, py: y }, { duration: 0.6, ease: 'power2.out' });
   }
 
-  // ---- Frames ---------------------------------------------------------------------------
+  // ---- Frames ----------------------------------------------------------------------------
 
-  /** Advances one frame. Returns true while another frame is needed. */
+  /** Draws the state as it is now. Returns true while droplets need another frame. */
   frame(camera, size, delta) {
-    // The springs are stable at any step, so animations keep real time even at a few frames per
-    // second; the droplets' explicit integration takes smaller steps (they land on time regardless).
-    const dt = Math.min(delta, 0.1);
-    const t = now();
-    const moving = this.animator.step(dt, t);
-    this.table.update(this.animator, { pitch: this.pitch });
-    const cameraMoving = this.rig.step(camera, size, this.pointer, dt);
+    for (const [id, sheet] of Object.entries(this.table.sheets)) sheet.place(this.poses[id]);
+    aim(camera, size, { ...this.view, ...this.lean });
 
-    // Droplets: one compute pass per frame while a flow is in the air, none otherwise.
-    let flowing = false;
-    if (this.flow) {
-      const elapsed = t - this.flow.start;
-      if (elapsed > FLOW.end) {
-        this.flow = null;
-      } else {
-        this.root.updateMatrixWorld(true);
-        const u = this.droplets.uniforms;
-        const sheets = this.table.sheets;
-        u.time.value = elapsed;
-        u.dt.value = Math.min(dt, 1 / 30);
-        u.source.value.copy(sheets[this.flow.source].mesh.matrixWorld);
-        u.server.value.copy(sheets.key.mesh.matrixWorld);
-        u.copyA.value.copy(sheets[this.flow.copies[0]].mesh.matrixWorld);
-        u.copyB.value.copy(sheets[this.flow.copies[1]].mesh.matrixWorld);
-        this.renderer.compute(this.droplets.update);
-        flowing = true;
-      }
+    const elapsed = this.flow ? now() - this.flow.start : Infinity;
+    const flowing = elapsed <= FLOW.end;
+    // The droplets run once, unseen, in the first frame: preparing their shaders takes long enough
+    // to be noticed if it is left until the ink has to travel.
+    const rehearsing = !this.rehearsed;
+    this.rehearsed = true;
+    this.droplets.sprite.visible = flowing || rehearsing;
+    if (rehearsing) this.renderer.compute(this.droplets.update);
+    if (flowing) {
+      this.root.updateMatrixWorld(true);
+      const u = this.droplets.uniforms;
+      const { sheets } = this.table;
+      u.time.value = elapsed;
+      u.dt.value = Math.min(delta, 1 / 30);
+      u.source.value.copy(sheets[this.flow.source].mesh.matrixWorld);
+      u.server.value.copy(sheets.key.mesh.matrixWorld);
+      u.copy.value.copy(sheets[this.flow.to].mesh.matrixWorld);
+      this.renderer.compute(this.droplets.update);
     }
-    this.droplets.sprite.visible = flowing;
-    this.lastFrame = { dt, moving, cameraMoving, flowing };
-    return moving || cameraMoving || flowing;
+    this.lastFrame = { flowing, delta };
+    return flowing;
   }
 
-  /** For ?stage-debug: what the last frame saw, and which values are still moving. */
+  /** For ?stage-debug: what is still moving. */
   diagnose(size) {
-    const unsettled = [];
-    const check = (name, c) => {
-      if (c.pending || Math.abs(c.target - c.value) > 0.0005 || Math.abs(c.velocity) > 0.0005) {
-        unsettled.push(`${name} ${c.value.toFixed(4)}>${c.target}${c.pending ? ' (pending)' : ''}`);
-      }
-    };
-    for (const [id, sheet] of Object.entries(this.animator.sheets)) {
-      check(`${id}.visible`, sheet.visible);
-      for (const [field, c] of Object.entries(sheet.transform)) check(`${id}.${field}`, c);
-      sheet.rows.forEach((row, index) => ['present', 'length', 'wet', 'gap', 'heading'].forEach((field) => check(`${id}.r${index}.${field}`, row[field])));
-    }
-    for (const [field, c] of Object.entries(this.rig.channels)) check(`camera.${field}`, c);
-    return { ...this.lastFrame, size: `${size.width}x${size.height}`, flow: Boolean(this.flow), unsettled: unsettled.slice(0, 5), count: unsettled.length };
+    const moving = Object.entries({ ...this.poses, view: this.view, lean: this.lean }).flatMap(([name, target]) => (gsap.isTweening(target) ? [name] : []));
+    return { ...this.lastFrame, size: `${size.width}x${size.height}`, flow: this.flow?.id ?? null, moving };
   }
 
   dispose() {
+    this.disposed = true;
+    this.flow?.timeline.kill();
+    gsap.killTweensOf([...Object.values(this.poses), this.view, this.lean]);
     this.root.remove(this.droplets.sprite);
     this.droplets.dispose();
     this.table.dispose();

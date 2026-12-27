@@ -65,6 +65,8 @@ for (const width of [320, 360, 390]) {
   test(`at ${width}px wide nothing in a header is cut off or nameless`, async ({ page }) => {
     await page.setViewportSize({ width, height: 780 });
     await page.goto('/');
+    await page.evaluate(() => document.querySelector('#offline').scrollIntoView());
+    await expect(page.getByRole('banner').getByRole('link', { name: 'Create an account' })).toBeVisible();
     for (const name of ['Sign in', 'Create an account']) {
       const link = page.getByRole('banner').getByRole('link', { name });
       const box = await link.boundingBox();

@@ -10,7 +10,7 @@ SyncSpace is an offline-first collaborative workspace for creating and editing d
 |---|---|---|
 | ![Offline editing with wet-ink marks and an exact unsent count](docs/screenshots/editor-offline.png) | ![Editing on a phone](docs/screenshots/phone-editor.png) | ![A stored version previewed read-only](docs/screenshots/history-preview.png) |
 
-The landing page at `/` explains the idea on a **light table**: each copy of a document is a translucent sheet printed with a halftone screen. A copy that goes offline lifts out of register, and its screen beats against the others as moiré; on reconnect its ink travels to the server and back into the other copies. It is drawn with Three.js and React Three Fiber on WebGPU, falling back to WebGL 2 and then to an SVG drawing ([design and technology](docs/landing-page-design.md)).
+The landing page at `/` explains the idea on a **light table**: each copy of a document is a sheet of paper, and copies that agree lie exactly on top of each other. A copy that goes offline slides aside with its unsent words in violet; on reconnecting, its ink travels to the others and it slides back into line. The pages are live Yjs replicas, typed into and merged as you scroll. It is drawn with Three.js and React Three Fiber on WebGPU, falling back to WebGL 2 and then to HTML ([design and technology](docs/landing-page-design.md)).
 
 | The offline chapter (WebGPU) | Dark mode |
 |---|---|
@@ -310,13 +310,12 @@ The Docker image runs anywhere containers run, for example Render, Fly.io, Railw
 - **Search** scans derived text with a case-insensitive pattern. That's fine for small workspaces but not indexed for large ones.
 - **No email.** Invitation links are copied and sent by hand. There is no password reset or email verification yet.
 - **Local data is not encrypted at rest.** On shared computers, choose "Erase my offline copies" when signing out.
-- **Dark mode follows the system setting.** There is no in-app toggle.
 - **Intermittent test failure.** Before the shutdown and load hardening in commit `3ff3bb1`, the randomised whole-system convergence test failed 3 times in about 26 loaded suite runs. In each case every replica reported its edits stored, but one author's items were missing from the others. It has not reproduced in 55 full-suite runs since. The root cause was not confirmed; the test now prints room and replica diagnostics if it recurs.
 - Measurements are loopback only; no WAN or mobile-network figures exist yet. The landing-page figures use emulated slow-4G throttling, not a real network.
 - **Landing page:**
   - The Spline section has no original scene yet. It shows real screenshots until a scene URL is configured.
   - The page is client-rendered (no prerendering).
-  - It was verified in Chromium only (WebGPU, WebGL 2 and the SVG fallback), not in Firefox, Safari or on physical phones.
+  - It was verified in Chromium only (WebGPU, WebGL 2 and the HTML fallback), not in Firefox, Safari or on physical phones.
 
 ## Project structure
 

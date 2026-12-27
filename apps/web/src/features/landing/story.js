@@ -1,13 +1,14 @@
 // The landing page's story, played on real Yjs replicas (lib/replica-network.js): what the light
 // table shows is always the replicas' actual text, merged by Yjs, never a drawing of it.
 //
-// Each chapter is a list of actions: people typing (one character at a time, through their own
+// Each chapter is a list of actions (`already`: what is so when it opens): people typing (one character at a time, through their own
 // replica and the simulated network), devices going offline, devices reconnecting. Entering a
 // chapter rebuilds the replicas as the earlier chapters left them, at once, then plays that
 // chapter's actions; so scrolling back up replays a chapter instead of leaving a muddle.
 import * as Y from 'yjs';
+import { OPENING_LINE, OPENING_TEXT } from './sheet-specs.js';
 
-export const STORY_BASE = 'Lab meeting moved to Thursday. Bring the results.';
+export const STORY_BASE = OPENING_TEXT;
 
 export const PEOPLE = {
   you: { device: 'laptop', name: 'You' },
@@ -15,8 +16,8 @@ export const PEOPLE = {
 };
 
 export const STORY = [
-  // Ana adds a line while the page opens: it reaches every copy as she types.
-  { chapter: 'hero', actions: [{ type: [{ who: 'ana', at: 'end', text: '\nRoom 214 is booked from two.' }] }] },
+  // The page opens on a laptop that was cut off and has a line nobody else has. It reconnects.
+  { chapter: 'hero', already: [{ offline: 'laptop' }, { type: [{ who: 'you', at: 'end', text: OPENING_LINE }] }], actions: [{ wait: 900 }, { online: 'laptop' }] },
   // Both of you type at once, in different places; every copy gets both.
   {
     chapter: 'together',
@@ -37,7 +38,7 @@ export const STORY = [
       {
         type: [
           { who: 'you', at: 'end', text: '\nMethod: weigh the cup first, then the block.' },
-          { who: 'ana', after: 'from two.', text: ' Bring a coat.' },
+          { who: 'ana', at: 'start', text: 'Read sheet 4 first.\n' },
         ],
       },
     ],
@@ -50,6 +51,7 @@ export const STORY = [
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function insertionPoint(network, device, spec) {
+  if (spec.at === 'start') return 0;
   const text = network.text(device);
   if (spec.at === 'end') return text.length;
   const found = text.indexOf(spec.after);
@@ -60,11 +62,13 @@ function insertionPoint(network, device, spec) {
 export function storyTextAfter(createNetwork, chapters) {
   const network = createNetwork({ seed: STORY_BASE, latency: 0 });
   network.instantly(() => {
-    for (const { actions } of STORY.filter((entry) => chapters.includes(entry.chapter))) {
-      for (const action of actions) applyInstantly(network, action);
-    }
+    STORY.filter((entry) => chapters.includes(entry.chapter)).forEach((entry) => applyChapter(network, entry));
   });
   return network.text('server');
+}
+
+function applyChapter(network, { already = [], actions }) {
+  for (const action of [...already, ...actions]) applyInstantly(network, action);
 }
 
 function applyInstantly(network, action) {
@@ -89,12 +93,15 @@ export function createStoryPlayer(network, { keystroke = 55, random = Math.rando
 
   async function typeOut(typed, mine) {
     const { device } = PEOPLE[typed.who];
-    let at = insertionPoint(network, device, typed);
+    const ytext = network.docs[device].getText('page');
+    // Where to type next is kept relative to the text around it, not as a number: the other
+    // person's words arrive while this one types, and move everything after them.
+    let position = Y.createRelativePositionFromTypeIndex(ytext, insertionPoint(network, device, typed), -1);
     for (const character of typed.text) {
       if (mine !== run) return;
-      at = network.insert(device, at, character);
-      const ytext = network.docs[device].getText('page');
-      carets.set(typed.who, { device, position: Y.createRelativePositionFromTypeIndex(ytext, at), typing: true, until: Infinity });
+      const { index } = Y.createAbsolutePositionFromRelativePosition(position, ytext.doc);
+      position = Y.createRelativePositionFromTypeIndex(ytext, network.insert(device, index, character), -1);
+      carets.set(typed.who, { device, position, typing: true, until: Infinity });
       notify();
       if (keystroke > 0) await sleep(character === ' ' ? keystroke * 0.5 : keystroke * (0.7 + random() * 0.6));
     }
@@ -129,14 +136,16 @@ export function createStoryPlayer(network, { keystroke = 55, random = Math.rando
       network.reset(STORY_BASE);
       const index = STORY.findIndex((entry) => entry.chapter === chapter);
       const before = index < 0 ? STORY : STORY.slice(0, index);
-      network.instantly(() => before.forEach(({ actions }) => actions.forEach((action) => applyInstantly(network, action))));
+      network.instantly(() => before.forEach((entry) => applyChapter(network, entry)));
       notify();
       if (index < 0) return;
       if (!animate) {
-        network.instantly(() => STORY[index].actions.forEach((action) => applyInstantly(network, action)));
+        network.instantly(() => applyChapter(network, STORY[index]));
         notify();
         return;
       }
+      network.instantly(() => (STORY[index].already ?? []).forEach((action) => applyInstantly(network, action)));
+      notify();
       for (const action of STORY[index].actions) {
         if (mine !== run) return;
         await play(action, mine);

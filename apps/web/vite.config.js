@@ -82,7 +82,7 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
-    warmup: { clientFiles: ['./src/features/documents/DocumentPage.jsx', './src/features/auth/ReplicaDemo.jsx'] },
+    warmup: { clientFiles: ['./src/features/documents/DocumentPage.jsx', './src/features/landing/ReplicaDemo.jsx'] },
     proxy: {
       '/api': { target: apiTarget },
       '/ws': { target: apiTarget.replace(/^http/, 'ws'), ws: true },

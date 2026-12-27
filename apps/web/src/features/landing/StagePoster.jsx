@@ -1,107 +1,81 @@
-// The light table drawn in SVG: shown at once while the 3D scene loads, and kept as the stage
-// whenever WebGPU and WebGL are unavailable, fail, or are turned off. It follows the same
-// choreography (without animation), and its dot screens produce real moiré when a copy is
-// turned, because SVG patterns rotate with their sheet.
-import { useSyncExternalStore } from 'react';
-import { CONTENT, LINE } from './animator.js';
-import { chapterTargets, ROWS } from './choreography.js';
-import { SHEET_SPECS } from './sheet-specs.js';
+// The light table drawn in HTML: shown at once while the 3D scene loads, and kept as the stage
+// whenever WebGPU and WebGL are unavailable, fail, or are turned off. The same pages, with the
+// same words, slipping aside in the same way.
+import { useRef, useSyncExternalStore } from 'react';
+import { reducedMotion, gsap, useGSAP } from '../../ui/motion.js';
+import { PAPER, pose, SHEET_IDS, SHEET_SPECS } from './sheet-specs.js';
+import { PAGE, splitRuns } from './text-layout.js';
 
-const SCALE = 300; // SVG units per scene unit
-const ORDER = ['key', 'ben', 'ana', 'you'];
-
-/** Rows laid out from targets (the poster shows end states, so no animation state is needed). */
-function rowsFromTargets(rows) {
-  let cursor = CONTENT.top;
-  return rows.map((row) => {
-    const height = row.heading ? LINE.headingHeight : LINE.height;
-    const pitch = row.heading ? LINE.headingPitch : LINE.pitch;
-    cursor -= row.gap * LINE.gap * row.present;
-    const y = cursor - height / 2;
-    cursor -= pitch * row.present;
-    return { y, height, length: row.length * CONTENT.width, present: row.present, wet: row.wet };
+function Words({ page, wet }) {
+  let start = 0;
+  return page.text.split('\n').map((paragraph) => {
+    const from = start;
+    start += paragraph.length + 1;
+    const waiting = page.unsent.some(([a, b]) => a < from + paragraph.length && b > from);
+    return (
+      <p key={from} className={waiting ? 'is-waiting' : undefined} style={{ '--wet': wet }}>
+        {splitRuns(from, from + paragraph.length, page.unsent).map((run) => (
+          <span key={run.start} style={run.marked ? { color: wet } : undefined}>
+            {page.text.slice(run.start, run.end)}
+          </span>
+        ))}
+      </p>
+    );
   });
 }
 
-function Sheet({ id, target }) {
+function PosterSheet({ id, page, place }) {
+  const ref = useRef(null);
+  const placed = useRef(false);
+  const { x, z, turn } = place;
+  useGSAP(
+    () => {
+      const still = !placed.current || reducedMotion();
+      placed.current = true;
+      gsap.to(ref.current, { xPercent: x * 100, yPercent: (z / PAPER.height) * 100, rotation: turn, duration: still ? 0 : 0.75 });
+    },
+    { dependencies: [x, z, turn] },
+  );
   const spec = SHEET_SPECS[id];
-  const [cx, cy, hw, hh] = spec.paperRect;
-  const { x, z, turn } = target.transform;
-  const rows = rowsFromTargets(target.rows);
   return (
-    <g className="ss-poster-sheet" style={{ transform: `translate(${x * SCALE}px, ${z * SCALE}px) rotate(${turn}deg)`, opacity: target.visible }}>
-      <rect
-        x={(cx - hw) * SCALE}
-        y={-(cy + hh) * SCALE}
-        width={hw * 2 * SCALE}
-        height={hh * 2 * SCALE}
-        rx={0.012 * SCALE}
-        fill={spec.tint > 0 ? `url(#poster-tint-${id})` : spec.paper}
-        stroke="rgb(0 0 0 / 0.16)"
-        strokeWidth="0.8"
-      />
-      {rows.map((row, index) =>
-        row.present > 0 ? (
-          <rect
-            key={ROWS[index]?.id ?? index}
-            x={CONTENT.left * SCALE}
-            y={-(row.y + row.height / 2) * SCALE}
-            width={row.length * SCALE}
-            height={row.height * SCALE}
-            fill={`url(#poster-ink-${row.wet ? 'wet' : id})`}
-          />
-        ) : null,
-      )}
-      {[
-        [0, 0.668],
-        [0, -0.69],
-        [-0.468, -0.01],
-        [0.468, -0.01],
-      ].map(([tx, ty]) => (
-        <g key={`${tx},${ty}`} transform={`translate(${tx * SCALE} ${-ty * SCALE})`} stroke={spec.ink} strokeWidth="1" fill="none">
-          <circle r={0.016 * SCALE} />
-          <path d={`M${-0.03 * SCALE} 0H${0.03 * SCALE}M0 ${-0.03 * SCALE}V${0.03 * SCALE}`} />
-        </g>
-      ))}
-    </g>
+    <div ref={ref} className="ss-poster-sheet" style={{ background: spec.paper }}>
+      <span className="ss-poster-tab" style={{ background: spec.tabPaper, left: `${(spec.tabAt + 0.5 - spec.tabWidth / 2) * 100}%`, width: `${spec.tabWidth * 100}%` }}>
+        {spec.name}
+      </span>
+      <div className="ss-poster-words">
+        <p className="ss-poster-title">{PAGE.title}</p>
+        <Words page={page} wet={spec.wet} />
+      </div>
+    </div>
   );
 }
 
-const PITCH = 0.0125 * SCALE;
-
-function Patterns() {
-  const dots = (id, colour, radius, background) => (
-    <pattern key={id} id={id} width={PITCH} height={PITCH} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-      {background && <rect width={PITCH} height={PITCH} fill={background} />}
-      <circle cx={PITCH / 2} cy={PITCH / 2} r={radius * PITCH} fill={colour} />
-    </pattern>
-  );
-  return (
-    <defs>
-      {Object.entries(SHEET_SPECS)
-        .filter(([, spec]) => spec.tint > 0)
-        .map(([id, spec]) => dots(`poster-tint-${id}`, spec.screen, Math.sqrt(spec.tint / Math.PI), spec.paper))}
-      {Object.entries(SHEET_SPECS).map(([id, spec]) => dots(`poster-ink-${id}`, spec.ink, 0.47))}
-      {dots('poster-ink-wet', SHEET_SPECS.you.wet, 0.56)}
-    </defs>
-  );
-}
-
-export function StagePoster({ store }) {
+export function StagePoster({ store, narrow }) {
   const state = useSyncExternalStore(store.subscribe, store.get, store.get);
-  const targets = chapterTargets(state);
+  const apart = SHEET_IDS.filter((id) => state.pages[id].slipped);
+  const table = useRef(null);
+  // Steps back when a copy slides aside, so both pages fit.
+  useGSAP(
+    () => {
+      const back = apart.length > 0 && !narrow;
+      // Towards the side nothing slid to, so the pair stays in the middle.
+      const aside = back ? (apart.includes('you') ? -18 : 0) + (apart.includes('ana') ? 18 : 0) : 0;
+      gsap.to(table.current, { scale: back ? 0.72 : 1, xPercent: aside, duration: reducedMotion() ? 0 : 0.75 });
+    },
+    { dependencies: [apart.join(), narrow] },
+  );
   return (
     <div className="ss-poster" aria-hidden="true">
-      <svg viewBox="-330 -360 660 720" className="ss-poster-table">
-        <Patterns />
-        {/* The pad: 1.78 x 2.08 scene units, like the 3D one. */}
-        <rect x="-267" y="-312" width="534" height="624" rx="14" className="ss-poster-glass" />
-        <g className="ss-poster-sheets">
-          {ORDER.map((id) => (
-            <Sheet key={id} id={id} target={targets.sheets[id]} />
-          ))}
-        </g>
-      </svg>
+      <div ref={table} className="ss-poster-table">
+        {SHEET_IDS.map((id) => (
+          <PosterSheet
+            key={id}
+            id={id}
+            page={state.pages[id]}
+            place={pose(id, { slipped: state.pages[id].slipped, lifted: state.lifted && id === 'you', narrow, aside: false })}
+          />
+        ))}
+      </div>
     </div>
   );
 }

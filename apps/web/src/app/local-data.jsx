@@ -1,5 +1,4 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { openUserStore } from '@syncspace/sync-client';
 import { useAuth } from './auth.jsx';
 
 const LocalDataContext = createContext(null);
@@ -28,7 +27,9 @@ function UserLocalData({ userId, children }) {
     if (!userId) return undefined;
     let cancelled = false;
     let opened = null;
-    openUserStore(userId)
+    // The syncing code (and Yjs with it) is fetched only for people who are signed in.
+    import('@syncspace/sync-client')
+      .then(({ openUserStore }) => openUserStore(userId))
       .then(async (result) => {
         opened = result;
         if (cancelled) {

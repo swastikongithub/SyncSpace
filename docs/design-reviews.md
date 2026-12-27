@@ -101,3 +101,20 @@ Verdict: blocked, then fixed.
 - The documents list and members page jump while loading (layout shift 0.22 and 0.09 on a phone), and text reflows when the fonts arrive.
 - Search snippets start mid-word and don't mark the match.
 - Not tested: Firefox, Safari, physical phones.
+
+## Review 4: the landing page rebuilt (2026-12-27)
+
+**Method:** three separate reviews of a frozen build (a design critique, 23/32; a technical audit; an audit for generic habits and for untrue copy), then the story raced through in both directions, the drag interrupted, and frame times on an emulated phone with the processor slowed four times.
+
+| # | Finding | Severity | Change |
+|---|---|---|---|
+| 1 | The table printed grey bars nobody could read | Critical | Real text from the live copies; the see-through sheets became paper |
+| 2 | Words typed by two people at once came out backwards (`story.js`) | Critical | The typing position is kept relative to the text; a test with real delays covers it |
+| 3 | Untrue copy: the server stores before it shares; every version is kept; unsent words are marked | Serious | Checked against the code and rewritten |
+| 4 | The opening showed ordinary typing, not the idea | Serious | It opens with your copy out of line, then merges it |
+| 5 | Ana's half of the merge was hidden under your copy | Serious | Her line goes at the top of the page, which your copy never covers |
+| 6 | The ink vanished behind the other sheets | Moderate | It gathers on the Server tab, which holds its colour until the words are stored |
+| 7 | Half a second's freeze on a slowed phone when ink first travelled | Moderate | Its shaders are prepared in the first frame |
+| 8 | Four two-beat slogans in a row; four equal columns; a shifting left edge | Moderate | One slogan, plain headings, a ruled list, one edge |
+| 9 | On phones the laptop picture was unreadable | Moderate | The phone's comes first at full width; the laptop's is cropped to its page |
+| 10 | In the dark theme the table was a white glare fading into smoke | Moderate | Dimmer glass and paper, and a short fade |

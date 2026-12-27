@@ -1,5 +1,4 @@
 import { createContext, useCallback, useContext, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import { deleteUserStore } from '@syncspace/sync-client';
 import { api, NetworkError, onUnauthorized } from '../lib/api.js';
 import { deviceMemory } from '../lib/device-memory.js';
 import { clearAll } from '../lib/resource.js';
@@ -110,7 +109,8 @@ export function AuthProvider({ children }) {
         serverConfirmed = false;
         deviceMemory.setPendingSignOut(true);
       }
-      if (eraseDevice && user) await deleteUserStore(user.id).catch(() => {});
+      // Already loaded: being signed in needs it (local-data.jsx).
+      if (eraseDevice && user) await import('@syncspace/sync-client').then(({ deleteUserStore }) => deleteUserStore(user.id)).catch(() => {});
       deviceMemory.setLastUser(null);
       clearAll();
       // When offline, the sign-in page explains that the server session ends once back online.

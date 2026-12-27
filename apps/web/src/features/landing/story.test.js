@@ -80,8 +80,8 @@ describe('the story', () => {
     expect(network.online.laptop).toBe(false);
     expect(network.text('laptop')).toContain('Method: weigh the cup first');
     expect(network.text('server')).not.toContain('Method:');
-    expect(network.text('server')).toContain('Bring a coat.');
-    expect(network.text('laptop')).not.toContain('Bring a coat.');
+    expect(network.text('server')).toContain('Read sheet 4 first.');
+    expect(network.text('laptop')).not.toContain('Read sheet 4 first.');
     expect(network.unsent.laptop).toBeGreaterThan(0);
   });
 
@@ -90,19 +90,42 @@ describe('the story', () => {
     await story.enter('stored', { animate: true });
     const texts = ['laptop', 'server', 'phone'].map((replica) => network.text(replica));
     expect(new Set(texts).size).toBe(1);
-    for (const phrase of ['Room 214', 'spare thermometer', 'Ben has the samples', 'Method: weigh', 'Bring a coat']) expect(texts[0]).toContain(phrase);
+    for (const phrase of ['Room 214', 'spare thermometer', 'Ben has the samples', 'Method: weigh', 'Read sheet 4 first.']) expect(texts[0]).toContain(phrase);
+  });
+
+  it('opens cut off, holding a line nobody else has, then merges it', async () => {
+    const { network, story } = player();
+    const playing = story.enter('hero');
+    expect(network.online.laptop).toBe(false);
+    expect(network.text('laptop')).toContain('Room 214');
+    expect(network.text('server')).not.toContain('Room 214');
+    await playing;
+    expect(network.text('phone')).toBe(network.text('laptop'));
+    expect(network.text('server')).toContain('Room 214');
   });
 
   it('types character by character, leaving a caret where each person stopped', async () => {
     const { network, story } = player();
     const seen = new Set();
     story.subscribe(() => seen.add(network.text('phone')));
-    await story.enter('hero', { animate: true });
+    await story.enter('together', { animate: true });
     expect(seen.size).toBeGreaterThan(20); // one state per keystroke
-    const [caret] = story.carets();
+    const caret = story.carets().find(({ who }) => who === 'ana');
     expect(caret).toMatchObject({ who: 'ana', device: 'phone', typing: false });
     const index = Y.createAbsolutePositionFromRelativePosition(caret.position, network.docs.server).index;
-    expect(network.text('server').slice(0, index).endsWith('booked from two.')).toBe(true);
+    expect(network.text('server').slice(0, index).endsWith('Ben has the samples.')).toBe(true);
+  });
+
+  it('keeps each person’s words in order while the other’s arrive in the middle of them', async () => {
+    // Real delays, so each person's text moves under the other's caret.
+    const network = createReplicaNetwork({ seed: STORY_BASE, latency: 6 });
+    const story = createStoryPlayer(network, { keystroke: 4, random: () => 0.5 });
+    await story.enter('together');
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    for (const replica of ['laptop', 'server', 'phone']) {
+      expect(network.text(replica)).toContain('I’ll bring the spare thermometer.');
+      expect(network.text(replica)).toContain('Ben has the samples.');
+    }
   });
 
   it('replays a chapter identically when it is entered again', async () => {

@@ -1,137 +1,77 @@
 # The landing page: design and technology
 
-The public page at `/` (people signed in on the device still go straight to their workspace). It was designed for this product without external references or templates. The design skills (frontend-design, UI/UX Pro Max, and the design plugin's critique and accessibility lenses) informed the process; they did not choose the look. See [design-skills.md](design-skills.md).
+The public page at `/` (people signed in on the device go straight to their workspace). It was designed for this product without external references or templates. First built 2026-10-14; rebuilt 2026-12-27, when the light table began to show real words.
 
 ## 1. What the page has to do
 
-Visitors arrive knowing nothing. In a few seconds the page must say what SyncSpace is (a shared document editor), why it is different (every device keeps a full copy, so writing never waits for the network), and show the central idea working. Then it must lead somewhere real: create an account, sign in, or try the merge in the page without an account.
+Visitors arrive knowing nothing. In a few seconds the page must say what SyncSpace is (a shared document editor), why it is different (every device keeps a full copy, so writing never waits for the network), and show that working. Then it must lead somewhere: create an account, or try it in the page without one.
 
-Everything on the page describes the product as it is. The copy was checked against the code: the status lines quoted are the app's exact strings (`describeSync` in `apps/web/src/sync/status.js`), the features listed exist, and the screenshots are of the app with its demo data. There are no customers, logos, testimonials, or performance claims on the page.
+Everything on the page describes the product as it is. The status lines quoted are the app's own (`describeSync` in `apps/web/src/sync/status.js`), the features listed exist, and the pictures are screenshots of the app with its demo data. There are no customers, logos, testimonials or performance claims.
 
-## 2. Directions considered
+## 2. The idea: a light table with real pages on it
 
-| Direction | Idea | Verdict |
-|---|---|---|
-| **A. The light table** | Proofing copies on a backlit table. Each copy of a document is a translucent sheet printed with a halftone dot screen. Copies that agree print their dots on the same spots and read as one page. A copy holding edits the others lack is lifted and turned, and its screen beats against the others as **moiré**: interference you can see, made of the disagreement itself. On reconnect, its unsent ink travels to the server's film and then to the other copies, and the sheets settle back into register. | **Chosen.** It extends the app's existing identity (carbon copies, plies, registration, wet ink; see [design.md](design.md)) instead of inventing a second brand. And it is literally true to the model: identical replicas coincide, divergent ones don't. |
-| B. Constellation | Devices as glowing nodes, edits as particles along edges. | Rejected: the default picture of anything networked, and it says nothing about *agreement*. |
-| C. Ink in water | A fluid simulation of wet ink spreading as you type, drying on sync. | Rejected as the main idea: a familiar effect, heavy on phones. Kept in small form: wet ink spreads (dot gain) and dries, and droplets carry it. |
-| D. Archive flythrough | A camera flight through stacks of documents. | Rejected: spectacle unrelated to the promise, and a long scroll-jacked sequence. |
-| E. Device diorama | A modelled laptop, phone and server. | Not the main idea (literal and generic), but it is the kind of hand-modelled object Spline is good at, so it became the **Spline** brief (§7). |
-
-### Why moiré
-
-Moiré is what printers see on a light table when films are out of register. For SyncSpace it is not decoration but the state itself:
+Every copy of a document is a sheet of paper on a backlit table, with a tab naming who holds it. **Copies that agree lie exactly on top of each other**: one page, three tabs. A copy holding changes the others lack slides aside, and the words only it has are in its holder's colour.
 
 | Product fact | On the table |
 |---|---|
-| Every device has a full copy | One sheet per copy: yours (violet), Ana's (rose), Ben's (blue), the server's (clear film) |
-| Copies that agree are identical | Sheets in register: rows and registration targets coincide, and the screens make no moiré |
-| An offline device holds edits the server lacks | Your sheet lifts and turns; its new paragraph is wet ink; moiré appears where it overlaps |
-| "Stored on server" only after MongoDB has the change | Your ink dries only when the droplets reach the server's film, not when they leave |
-| CRDT merging combines edits | Rows arriving on a copy push the rows below them down; nothing is overwritten |
-| Versions and restore | Earlier versions slide out as smaller proofs beside the current copy |
+| Every device has a full copy | One sheet each for the server, Ana's phone and your laptop |
+| Copies that agree are identical | They coincide; only the tabs show there are three |
+| An offline device holds edits the server lacks | Its sheet slides aside; those words are violet, with the app's own mark in the margin beside them |
+| The server passes an edit on at once, and stores it next (`apps/server/src/collab/room.js`) | The ink goes to the Server tab, which takes its colour, and on to Ana's page |
+| "Stored on server" only after MongoDB has the change | A moment later the tab clears, and your words turn black |
+| Merging keeps both people's edits | What each copy lacked travels to it; then the sheets slide back into line |
+| Versions and restore | Two earlier versions come out from under the pile, each with a tab saying when it was kept |
 
-## 3. Token plan (frontend-design pass 1)
+**Nothing on the table is a drawing of the product.** The pages are three real Yjs replicas joined by a simulated network (`lib/replica-network.js`). A script types into them a character at a time (`story.js`); `pages.js` reads back what each one holds, including exactly which words the server lacks, from Yjs's own state vectors. The demo further down puts the visitor's own replicas on the same table.
 
-**Colour.** The app's tokens (desk `#E6E4EC`/`#14121C`, sheet, ink `#211D33`, carbon `#4B3FC4`, ply inks) plus the table's own:
+The first version printed grey bars in place of text, through halftone screens that made moiré where copies disagreed. It was true to the model, and nobody could read it. Real words made the see-through sheets a tangle, so the sheets became paper and the moiré went.
 
-| Name | Value | Role |
+Directions considered and rejected in October: glowing nodes and particles (the default picture of anything networked, and it says nothing about *agreement*), ink in water, a flight through stacks of documents, and a modelled laptop, phone and server as the main idea.
+
+## 3. The page
+
+| Section | Its one job | The table shows |
 |---|---|---|
-| Glass | `#FDFCFF` (dark: `#EBE8F4`) | The backlit surface. Dimmer in dark mode to avoid glare. |
-| Bezel / metal | `#D3D0DD`, `#AAA6B9` (dark: `#46415E`, `#4A4562`) | Aluminium edge of the pad, so it reads as an object, not a screen |
-| Spill | `#F6F5FB` (dark: `#3B3656`) | The pad's light falling on the desk; it makes the pad a lamp in dark mode |
-| Ply inks | violet `#4B3FC4` (wet `#7B6FE8`), rose `#A42A4B`, blue `#1D5FA8`, film `#3B3650` | Each copy's ink. They multiply where sheets overlap, as real overprint does. |
+| Opening | What it is, and the two ways in | Your copy lies out of line, with one violet line; it reconnects and merges |
+| See each other's words as you type | Live editing | You and Ana type at once |
+| Lose the connection. Keep the sentence. | Offline | Your copy slides aside with a violet line; Ana's new line is only on the others |
+| Your changes merge when you reconnect | Merging, and honest status | Each copy gets what it lacked, and they line up |
+| Go back to an earlier version | History | Two earlier pages beside the current one |
+| Now you try | Proof | The visitor's own copies |
+| The same page on a laptop and a phone | The real app, and five facts | (not in view) |
+| Start with one page | Create an account | (not in view) |
 
-**Type.** As in the app: Literata for headlines (optical size 72 for the display line), Atkinson Hyperlegible Next for everything else. The headline arrives with its carbon plate offset and settles into register over 1.1 s, the same moment the table plays, then the plate fades. It is a decorative `aria-hidden` duplicate, removed under reduced motion.
+One short paragraph each, and plain headings (one slogan is enough). Every sentence was checked against the code: an earlier draft said the server stores words before passing them on, that every version is kept (50 automatic ones are), and that the app marks words (it marks paragraphs). The five-step account of how a keystroke is stored became one sentence; the technology credits became a link to the source.
 
-**Layout.**
+**Layout.** From 1024 px the words are a 31 rem column beside a table that stays in view. Below that, the table is a band under the header, framed on the top of the page so its words can be read, and the story passes beneath it. The band ends before the demo: with a keyboard open there is no room for both, and the demo's own sheets slip too. While the opening's button is in view, the header's is only outlined; on phones it is not there until then.
 
-```
-Desktop (>= 1024 px)                              Phone
-+------------------------------------------+     +------------------+
-| SyncSpace  Offline  How it works  Try it |     | SyncSpace  [CTA] |
-|            Sign in [Create an account]   |     +------------------+
-+-------------------+----------------------+     | Headline         |
-| Headline          |                      |     | Lede, CTAs       |
-| Lede, CTAs        |   LIGHT TABLE        |     +------------------+
-|                   |   (sticky; changes   |     | LIGHT TABLE band |  <- sticky under
-| Together          |    with the chapter  |     | (38svh)          |     the header
-| Offline           |    in view)          |     +------------------+
-| Stored            |                      |     | Chapters, demo   |
-| History           |   caption + control  |     | scroll beneath   |
-| Try it (live demo)|                      |     +------------------+
-+-------------------+----------------------+     | Workspace ...    |
-| What's in a workspace (definition list)  |     +------------------+
-| Laptop and phone (screenshots / Spline)  |
-| How a keystroke becomes stored (1-5)     |
-| Start a workspace (a blank sheet)        |
-| Footer + colophon                        |
-+------------------------------------------+
-```
+**Colour and type** are the app's ([design.md](design.md)). The table adds only its glass, bezel and spill of light. Print is ink-black; violet and rose mean *not stored yet*, and nothing else on the table uses them except the tabs and carets.
 
-Text is left-aligned with a ~34 rem measure. Numbers are used once, for the five steps of how a keystroke is stored, because that content is a sequence.
+## 4. Technology: what runs where
 
-**Principles.** (1) One stage, one story: the same four copies are shown throughout, so state changes are legible as changes. (2) The HTML carries the message; the stage illustrates it and is never required. (3) Motion answers the reader (scroll, drag, the demo) and then stops. (4) Say only what is true.
-
-## 4. Review against generic defaults (frontend-design pass 2)
-
-| Plan element | Default it risks | Decision |
+| Part | Where | Notes |
 |---|---|---|
-| Sticky 3D stage beside scrolling chapters | "Apple-style" scrollytelling | Kept, because the story is one set of objects changing state, which needs a persistent stage. Scroll is never hijacked; chapters are normal flow; no pinned scrubbing. |
-| Big serif headline on a light page | Cream + serif + clay | Lilac-grey desk, carbon violet, and the serif already belongs to the product. The headline's type treatment is the registration moment, not an accent word. |
-| Feature list | Card grid with icons | A plain definition list, no cards, no icons. |
-| Device screenshots | Floating mockup frames | Real screenshots as proofs on the desk, no device chrome. |
-| Particle effect | Decorative sparkles | Droplets exist only while edits travel. Their timing is the protocol's: they land on the server first, and ink dries only then. |
-| Colophon | Tech-logo strip | One sentence that reports, live, which renderer is drawing on this device. |
+| **three.js** (r186, `three/webgpu`) and **React Three Fiber** | `three/` | Custom materials in TSL. Each sheet's page is drawn to a canvas whose three channels are masks (print, print the server lacks, print still arriving), so ink dries and words land without redrawing it |
+| **WebGPU** | `three/LightTable.jsx`, `three/droplets.js` | Falls back to WebGL 2 by itself. The travelling ink is a compute shader of 12,288 droplets (6,144 on phones, 4,096 and 2,048 on WebGL 2) |
+| **GSAP** | `three/engine.js`, `table-story.js`, `ui/motion.js` | Moves every sheet, the camera, the ink's timing and the headline. ScrollTrigger says which chapter is being read. Scrolling is never taken over |
+| **Yjs** | `story.js`, `pages.js`, `lib/replica-network.js` | Loaded after the first paint |
+| **Spline** | `DevicesSection.jsx`, `SplineDesk.jsx` | Not in use yet; see §6 |
 
-Rejected from the generic list in [design-skills.md](design-skills.md): eyebrows, ALL-CAPS labels, `A · B · C` meta strings, `→` on buttons, fade-up on every section, gradient washes, stats bands.
+A still drawing in HTML (`StagePoster.jsx`) shows the same pages from the first paint, and stays when WebGPU and WebGL 2 are both missing, the renderer fails, or data saver is on. It tells the whole story too, with real text.
 
-## 5. Technology: what runs where
+**Cost control.** The 3D code (`assets/3d/`) and the story are separate downloads, requested after the page has painted. Frames are drawn only while something moves and the table is on screen. A keystroke redraws one page, not three, while your copy hides the others. The droplets are run once, unseen, in the first frame, because preparing their shaders took half a second on a slowed phone when it was left until they were needed.
 
-| Technology | Where | What it does | Verified by |
-|---|---|---|---|
-| **Three.js** (r186, `three/webgpu`) | `features/landing/three/` | All scene content is custom. Sheets are subdivided planes curled in the vertex stage. The pad is an extruded rounded slab. Materials are hand-written in **TSL** (three.js shading language): a 45° halftone dot screen per sheet with rows read from uniform arrays, wet-ink dot gain, registration targets and carets as signed-distance shapes, multiply blending for overprint, glass with a cutting grid and bezel, desk light spill, soft lifted-sheet shadows, and anti-aliasing that fades dots to their average tone when a cell is under ~3 px. | Unit tests (choreography, animator, layout); screenshots of every chapter (light, dark, desktop, phone); e2e checks that the stage renders |
-| **React Three Fiber** (9.8.1) | `three/LightTable.jsx` | Hosts the scene in React: `<Canvas>` with an async renderer factory, `frameloop="demand"`, DPR caps, and no scroll re-measure. It owns the lifecycle (creating and disposing the engine, colour-scheme and pointer listeners) and the frame callback. A plain JS engine (`three/engine.js`) does the per-frame mutation, so React never re-renders during animation. | e2e: frames stop when idle and off screen; drag test; lint (React Compiler rules) |
-| **WebGPU** | Renderer factory in `LightTable.jsx`; `three/droplets.js` | `WebGPURenderer` initialises asynchronously and uses WebGPU when the browser grants an adapter. On reconnect, a **TSL compute shader** simulates 12,288 ink droplets (6,144 on phones) in storage buffers: velocity integration, a moving target, drag and swirl. If WebGPU is unavailable, the same renderer runs its **WebGL 2 backend**: TSL compiles to GLSL, and compute runs through transform feedback with 4,096 droplets. | A real WebGPU adapter (NVIDIA Lovelace) in Chromium 156; WebGL 2 fallback in headless Chromium; buffers read back from the GPU on both backends during development; the colophon and `data-renderer` report the backend actually in use |
-| **Spline** (`@splinetool/react-spline` 4.1.0, runtime 2.0.79) | `DevicesSection.jsx`, `SplineDesk.jsx` | Integration boundary for an original, designer-authored scene of the devices: lazy, mounted near the viewport, paused off screen, with an HTML control for its one interaction and the "Made with Spline" credit. **No original scene exists yet** (§7). | Smoke test with Spline's documented example scene (not committed): loads under the CSP with `SPLINE_ORIGINS` set; with it unset, the CSP blocks the fetch and the screenshots remain |
+@@MEASURED@@
 
-Three.js and React Three Fiber are one feature: R3F hosts the three.js scene; they are not two effects. WebGPU is the renderer underneath that feature, with WebGL 2 as its automatic fallback.
+## 5. Accessibility
 
-## 6. Loading, fallbacks and performance
+- One `h1`, an `h2` per section, landmarks, and the app's skip link.
+- The table is a `figure` with a caption that says what it shows; the canvas is hidden from assistive technology, and every fact on it is in the text beside it. In the narrow band the caption is for screen readers only, because the words below say the same.
+- Dragging your copy has a button that does the same (*Lift my copy*). Touch always scrolls the page.
+- Reduced motion, followed live: each chapter appears in its finished state, there are no droplets, and the headline stands still.
+- Nothing moves by itself for more than about five seconds, and only when a chapter comes into view.
 
-**Tiers.** `StageFrame.jsx` decides, before downloading anything:
-
-1. `?stage=poster`, or data saver on, shows the SVG poster. Data saver offers a "Load the 3D table" button.
-2. `navigator.gpu` present: try WebGPU. The renderer falls back to WebGL 2 by itself if no adapter is granted.
-3. No WebGPU but WebGL 2 present: start on the WebGL 2 backend directly. `?renderer=webgl` forces this.
-4. Neither: the poster, with a sentence saying why.
-
-Renderer initialisation errors, chunk load failures (for example offline) and device loss all return to the poster through an error boundary. The poster is the same table drawn in SVG, following the same chapters, and its dot patterns make real moiré when a copy is turned. It is visible from the first paint until the 3D canvas has drawn, then cross-fades out.
-
-**Cost control.**
-
-- The 3D code is a lazy chunk (`assets/3d/`, about 360 KB gzip, 281 KiB as Brotli on the wire). It is requested only when the stage is within a screen of the viewport and the browser is idle (at most 0.9 s after paint).
-- It is excluded from the service worker precache and cached on first use, so app users never download it for offline use.
-- `three` resolves to the WebGPU build (`three-for-r3f.js`), which keeps the classic WebGLRenderer out of the bundle (−80 KB gzip).
-- Frames are drawn on demand only while something moves and the stage is on screen. A settled page draws nothing; the e2e suite asserts this.
-- The springs are unconditionally stable, so animation keeps real time at low frame rates. Droplets run one compute pass per frame, only while in the air.
-- DPR is capped (1.75; 1.5 on touch devices), and phones get a coarser dot screen and fewer droplets.
-- The main bundle grew by about 7 KB gzip for the landing page's HTML, poster and choreography.
-
-**Measured** with [`scripts/measure-landing.js`](../scripts/measure-landing.js) on 2026-10-14. These are cold loads from the production build served over loopback by the real server, on Windows 11 with an i7-13700HX and Chromium 156.0.8078.4, whose WebGPU adapter reports as NVIDIA Lovelace (an RTX 4060 Laptop GPU), three runs each. Raw data: [measurements/2026-10-14-landing.json](measurements/2026-10-14-landing.json).
-
-| Device / network | First contentful paint | 3D renderer ready | First 3D frame | Transferred (of which 3D) |
-|---|---|---|---|---|
-| Desktop 1440×900, unthrottled | 180 ms | 882 ms | 938 ms | 587 KiB (281) |
-| Desktop, slow 4G + 4× CPU slowdown | 1,724 ms | 4,462 ms | 4,789 ms | 587 KiB (281) |
-| Pixel 7 emulation, unthrottled | 200 ms | 898 ms | 959 ms | 587 KiB (281) |
-| Pixel 7 emulation, slow 4G + 4× CPU | 1,808 ms | 4,635 ms | 5,118 ms | 587 KiB (281) |
-
-Largest contentful paint equals first contentful paint in every run: the largest element is the headline text, which does not wait for the 3D. Before the server sent precompressed assets (built in the same change), the slow-4G figures were 3.7 s to first paint and 11.5 s to the first 3D frame, with 1,983 KiB transferred.
-
-These are emulated conditions on a fast machine with a discrete GPU. No physical phone or low-end GPU was available to test.
-
-## 7. Spline
+## 6. Spline
 
 **Status: integration built and smoke-tested; no original scene.** Authoring a scene requires the Spline editor. In this environment:
 
@@ -143,7 +83,7 @@ Embedding someone else's scene would not meet the brief, so none is embedded.
 
 **Scene contract** (what the code expects from the scene):
 
-- A designer-authored composition of a laptop, a phone and a server for the "same page on a laptop and a phone" section, lit and finished in Spline. It should differ in kind from the light table: modelled objects rather than procedural, data-driven graphics.
+- A designer-authored composition of a laptop, a phone and a server for the section "The same page on a laptop and a phone", lit and finished in Spline. It should differ in kind from the light table: modelled objects rather than procedural, data-driven graphics.
 - An object named **`Phone`** with a **mouseDown** event that plays an authored "offline" transition (for example, the phone lifts and its screen dims) and reverses on the next mouseDown. The page's "Take the phone offline" button triggers the same event with `emitEvent('mouseDown', 'Phone')`, and the page announces the state in text.
 
 **Smallest remaining action** (about 30 minutes for someone with a Spline account):
@@ -163,33 +103,8 @@ Without a URL, no Spline code is built, and the section shows the screenshots.
 - With a scene configured, the precache stays at 19 entries, because Spline's chunks live in `assets/3d`.
 - The runtime bundles its own three.js, so the console warns about two three.js instances on the page. That is expected and harmless.
 
-## 8. Accessibility
+## 7. Known limitations
 
-- **Semantics.** One `h1`, an `h2` per section, landmarks, and a skip link (from the app).
-- **The stage.** It is a `figure` whose caption describes the current illustration. The canvas is `aria-hidden`; every fact it shows is in the text beside it. On narrow screens the caption is visually hidden but still read, because the chapter text below repeats it.
-- **Equivalents.** The drag interaction has a button equivalent ("Pull my copy out of register", `aria-pressed`). Pointer-only extras (parallax, drag) need a fine pointer and motion enabled; touch scrolls the page.
-- **Reduced motion.** It is live (a `matchMedia` listener). The headline plate is removed, the opening sequence is skipped, chapters jump to their end state, there are no droplets, and the poster does not transition.
-- **Motion length.** Nothing animates on its own for more than about 3 seconds, so there is nothing to pause (WCAG 2.2.2).
-- **Checks.** axe (WCAG 2.2 AA tags) reports no serious or critical violations. Contrast uses the app's verified tokens. There is no horizontal overflow at 320, 360 or 412 px wide (e2e).
-
-## 9. Verification
-
-| Check | Result |
-|---|---|
-| Unit tests (`features/landing/landing.test.js`) | 25 tests: chapter targets, the demo's mapping to rows, reconnect flows and their timing, animator settling, delays, typing, holds, layout |
-| End-to-end (`e2e/landing.spec.js`, `e2e/landing-mobile.spec.js`) | 8 desktop and 1 phone test: CTAs and routes, the signed-in redirect, rendering, idle and off-screen frame counts, the live demo, the no-3D poster, `?stage=poster`, reduced motion, axe, overflow at 320–412 px |
-| Server | CSP default vs `SPLINE_ORIGINS` (3 tests); precompressed static delivery (6 tests) |
-| Browsers | Chromium with WebGPU (NVIDIA adapter); Chromium on the WebGL 2 fallback (SwiftShader); 3D APIs removed (poster); GitHub Actions' Linux runner (software rendering) |
-| Not tested | Firefox and Safari (not installed); physical phones; low-end GPUs |
-
-`?stage-debug` adds a `data-debug` attribute to the stage, recording why each frame was drawn. The 3D end-to-end tests use it, so a stage that never settles explains itself in CI logs.
-
-## 10. Known limitations
-
-- **Client-rendered page.** The landing page is part of the single-page app, so its text appears once the main bundle (160 KB gzip) has run, not with the HTML. Prerendering `/` would improve first paint further on slow networks.
-- **Screenshots in dark mode.** The device screenshots are of the light theme.
-- **Console warnings from dependencies.**
-  - React Three Fiber 9.8.1 creates a `THREE.Clock`, which three r186 reports as deprecated.
-  - With a Spline scene, two three.js instances are loaded.
-- **Unexplained CI failure.** On GitHub's runner the first CI run of this page never stopped drawing (17 frames per second for over 50 seconds), although it settled locally even with a 6× CPU slowdown. After the animation step was changed to keep real time at low frame rates, CI passed on the first attempt. The original mechanism was not isolated; `?stage-debug` will show it if it returns.
-- **Spline.** There is no original scene yet (§7).
+- **Client-rendered.** The words appear once the main script has run, not with the HTML.
+- **Tested in Chromium only** (WebGPU, WebGL 2, and with 3D turned off); not in Firefox or Safari, and not on a physical phone.
+- **Console warning.** React Three Fiber 9.8.1 creates a `THREE.Clock`, which three r186 reports as deprecated.

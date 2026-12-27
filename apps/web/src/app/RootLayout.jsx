@@ -1,19 +1,21 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Outlet, ScrollRestoration, useLocation, useRouteError } from 'react-router';
 import { deviceMemory } from '../lib/device-memory.js';
 import { SessionEndedDialog } from '../features/account/SessionEndedDialog.jsx';
 import { LandingPage } from '../features/landing/LandingPage.jsx';
-import { BackgroundSync } from '../sync/BackgroundSync.jsx';
 import { Brand } from '../ui/Brand.jsx';
 import { ButtonLink } from '../ui/Button.jsx';
 import { useAuth } from './auth.jsx';
 import { UpdatePrompt } from './UpdatePrompt.jsx';
+
+const BackgroundSync = lazy(() => import('../sync/BackgroundSync.jsx').then((module) => ({ default: module.BackgroundSync })));
 
 export function RootLayout() {
   return (
     <>
       <a
         href="#main"
-        className="sr-only z-50 rounded-sheet bg-sheet px-4 py-2 font-semibold text-ink shadow-sheet focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
+        className="sr-only z-50 rounded-sheet bg-sheet px-4 py-2 font-semibold text-ink shadow-sheet focus:not-sr-only focus:px-4 focus:py-2 focus:fixed focus:left-3 focus:top-3"
       >
         Skip to content
       </a>
@@ -53,7 +55,9 @@ export function RequireUser() {
   }
   return (
     <>
-      <BackgroundSync />
+      <Suspense fallback={null}>
+        <BackgroundSync />
+      </Suspense>
       <Outlet />
     </>
   );

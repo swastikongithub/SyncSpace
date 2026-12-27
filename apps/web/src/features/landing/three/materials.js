@@ -1,42 +1,8 @@
 // Node materials for the light table, written in TSL so the same source compiles to WGSL on the
 // WebGPU backend and to GLSL on the WebGL 2 fallback.
-//
-// Every sheet is printed with a 45° halftone dot screen in its own coordinates. Copies in
-// register put their dots on the same spots; a copy turned even a degree away makes the screens
-// beat against each other, and that interference (moiré) is the picture of copies disagreeing.
-// Sheets combine by multiplying their transmittance, as translucent film does on a light table.
-import {
-  abs,
-  clamp,
-  float,
-  floor,
-  fract,
-  Fn,
-  fwidth,
-  If,
-  length,
-  Loop,
-  max,
-  min,
-  mix,
-  normalGeometry,
-  positionGeometry,
-  positionLocal,
-  rotate,
-  select,
-  smoothstep,
-  sqrt,
-  step,
-  uniform,
-  uniformArray,
-  vec2,
-  vec3,
-} from 'three/tsl';
+import { abs, clamp, float, Fn, fract, fwidth, length, max, min, mix, normalGeometry, positionGeometry, positionLocal, select, smoothstep, step, texture, uniform, uniformArray, vec2, vec3 } from 'three/tsl';
 import { AddEquation, Color, CustomBlending, DoubleSide, DstColorFactor, MeshBasicNodeMaterial, OneFactor, Vector4, ZeroFactor } from 'three/webgpu';
-import { CONTENT } from '../animator.js';
-import { MAX_ROWS } from '../choreography.js';
-
-const SCREEN_ANGLE = Math.PI / 4;
+import { INK, PAPER, SHEET_SPECS } from '../sheet-specs.js';
 
 /** Multiply blending: the destination is darkened by the material's colour, alpha untouched. */
 function multiply(material) {
@@ -51,125 +17,93 @@ function multiply(material) {
   return material;
 }
 
-/** Anti-aliased disc of radius `radius` (cell units) at distance `d` from the cell centre. */
-const disc = (d, radius, aa) => smoothstep(radius.add(aa), radius.sub(aa), d);
-
 /** Signed distance to a rounded rectangle centred at the origin. */
 const roundedBox = Fn(([p, half, radius]) => {
   const q = abs(p).sub(half).add(radius);
   return length(max(q, 0)).add(min(max(q.x, q.y), 0)).sub(radius);
 });
 
-/**
- * @param {{ paper: string, screen: string, ink: string, wet: string, tint: number, paperRect: number[] }} spec
- *   paperRect: [centreX, centreY, halfWidth, halfHeight] in the sheet's content frame
- */
-export function createSheetMaterial(spec) {
+/** 1 inside a shape, 0 outside, a pixel wide in between. */
+const inside = (sd) => smoothstep(fwidth(sd), fwidth(sd).negate(), sd);
+
+const HALF = [PAPER.width / 2, PAPER.height / 2];
+
+/** A sheet of paper with its owner's tab and the page its texture holds (see page-texture.js). */
+export function createSheetMaterial(spec, map) {
   const u = {
     paper: uniform(new Color(spec.paper)),
-    screen: uniform(new Color(spec.screen)),
-    ink: uniform(new Color(spec.ink)),
-    wetInk: uniform(new Color(spec.wet)),
-    tint: uniform(spec.tint),
+    tabPaper: uniform(new Color(spec.tabPaper ?? spec.paper)),
+    ink: uniform(new Color(INK)),
+    wetInk: uniform(new Color(spec.wet ?? INK)),
+    arrivingInk: uniform(new Color(INK)),
+    wetness: uniform(1),
+    arrived: uniform(1),
     visible: uniform(1),
-    pitch: uniform(0.0125),
     curl: uniform(0),
-    paperRect: uniform(new Vector4(...spec.paperRect)),
-    rows: uniformArray(Array.from({ length: MAX_ROWS }, () => new Vector4(0, 0, 0, 0))),
-    wetness: uniformArray(Array.from({ length: MAX_ROWS }, () => new Vector4(0, 0, 0, 0))),
-    carets: uniformArray([new Vector4(0, 0, 0, 0), new Vector4(0, 0, 0, 0)]),
-    caretInk: uniformArray([new Color('#a42a4b'), new Color('#1d5fa8')]),
+    light: uniform(1), // how brightly the paper is lit: less in the dark theme
+    carrying: uniform(0), // the server's tab while it holds words it has not stored yet
+    carriedInk: uniform(new Color(SHEET_SPECS.you.wet)),
+    carets: uniformArray([new Vector4(0, 0, 0, 0), new Vector4(0, 0, 0, 0)]), // you, Ana: x, y, half height, shown
+    caretInk: uniformArray([new Color(SHEET_SPECS.you.wet), new Color(SHEET_SPECS.ana.wet)]),
   };
 
-  const material = multiply(new MeshBasicNodeMaterial({ side: DoubleSide }));
+  const material = new MeshBasicNodeMaterial({ side: DoubleSide, transparent: true, depthWrite: false });
 
   // A lifted sheet curls a little at its far edge, the way paper does when picked up.
   material.positionNode = Fn(() => {
     const p = positionLocal.toVar();
-    const along = clamp(p.y.sub(u.paperRect.y).div(u.paperRect.w).mul(0.5).add(0.5), 0, 1);
+    const along = clamp(p.y.div(HALF[1]).mul(0.5).add(0.5), 0, 1);
     p.z.addAssign(u.curl.mul(along.mul(along)).mul(0.09));
     return p;
   })();
 
+  const p = positionGeometry.xy;
+  const sheetEdge = roundedBox(p, vec2(...HALF), float(0.008));
+  const tabEdge = spec.name
+    ? roundedBox(p.sub(vec2(spec.tabAt, HALF[1] + PAPER.tab / 2 - 0.01)), vec2(spec.tabWidth / 2, PAPER.tab / 2 + 0.01), float(0.014))
+    : float(1);
+
   material.colorNode = Fn(() => {
-    const p = positionGeometry.xy;
+    const at = vec2(p.x.add(HALF[0]).div(PAPER.width), p.y.add(HALF[1]).div(PAPER.height + PAPER.tab));
+    const print = texture(map, at).toVar();
+    const share = (channel) => clamp(channel.div(max(print.r, 0.001)), 0, 1);
+    const arriving = share(print.b);
 
-    // Halftone cell of this fragment, and that cell's centre in content coordinates.
-    const q = rotate(p, SCREEN_ANGLE).div(u.pitch);
-    const cell = floor(q);
-    const offset = fract(q).sub(0.5);
-    const centre = rotate(cell.add(0.5).mul(u.pitch), -SCREEN_ANGLE);
-    const d = length(offset);
-    const aa = max(fwidth(d), 0.0001);
+    const ink = mix(u.ink, u.wetInk, share(print.g).mul(u.wetness)).toVar();
+    ink.assign(mix(ink, mix(u.arrivingInk, u.ink, u.arrived), arriving));
+    const amount = print.r.mul(mix(1, u.arrived, arriving)).toVar();
 
-    // Which printed row covers the cell centre, and how wet its ink is.
-    const coverage = float(0).toVar();
-    const wet = float(0).toVar();
-    Loop(MAX_ROWS, ({ i }) => {
-      const row = u.rows.element(i);
-      const inside = step(abs(centre.y.sub(row.x)), row.y)
-        .mul(step(CONTENT.left, centre.x))
-        .mul(step(centre.x, row.z.add(CONTENT.left)))
-        .mul(row.w);
-      If(inside.greaterThan(coverage), () => {
-        coverage.assign(inside);
-        wet.assign(u.wetness.element(i).x);
-      });
-    });
+    const onTab = step(HALF[1], p.y);
+    const tab = mix(u.tabPaper, u.carriedInk, u.carrying.mul(0.45));
+    const colour = mix(u.paper, tab, onTab).toVar();
+    colour.assign(mix(colour, ink, amount));
 
-    // Dots. Wet ink spreads (dot gain) and dries back to its printed size.
-    const textRadius = sqrt(coverage).mul(0.38).mul(wet.mul(0.3).add(1));
-    const tintRadius = sqrt(u.tint.div(Math.PI));
-    let text = disc(d, textRadius, aa).mul(step(0.001, coverage));
-    let tintDot = disc(d, tintRadius, aa).mul(step(0.001, u.tint));
-
-    // Where a cell is smaller than about three pixels the dots would alias against the pixel grid
-    // (a moiré of its own); blend towards the dots' average tone there instead.
-    const cellsPerPixel = fwidth(q.x);
-    const blur = smoothstep(0.24, 0.42, cellsPerPixel);
-    text = mix(text, coverage.mul(textRadius.mul(textRadius).mul(Math.PI)), blur);
-    tintDot = mix(tintDot, u.tint, blur);
-
-    // Registration targets at the middle of each margin: a ring and a cross.
-    const mark = float(0).toVar();
+    // Registration targets at the middle of three margins: a ring and a cross, printed on every
+    // copy in the same place.
     for (const [x, y] of [
-      [0, 0.668],
-      [0, -0.69],
-      [-0.468, -0.01],
-      [0.468, -0.01],
+      [0, -0.66],
+      [-0.462, 0],
+      [0.462, 0],
     ]) {
       const t = p.sub(vec2(x, y));
-      const ring = abs(length(t).sub(0.016));
-      const cross = min(max(abs(t.x), abs(t.y).sub(0.03)), max(abs(t.y), abs(t.x).sub(0.03)));
-      const sd = min(ring, cross).sub(0.0016);
-      mark.assign(max(mark, smoothstep(fwidth(sd), fwidth(sd).negate(), sd)));
+      const ring = abs(length(t).sub(0.011));
+      const cross = min(max(abs(t.x), abs(t.y).sub(0.021)), max(abs(t.y), abs(t.x).sub(0.021)));
+      colour.assign(mix(colour, u.ink, inside(min(ring, cross).sub(0.0011)).mul(0.55)));
     }
 
-    // Collaborators' carets: thin upright bars at the end of the line they are typing.
-    const caret = vec3(1).toVar();
+    // Each person's caret, in their colour.
     for (let index = 0; index < 2; index += 1) {
-      const c = u.carets.element(index);
-      const t = p.sub(c.xy);
-      const sd = max(abs(t.x).sub(0.0035), abs(t.y).sub(0.024));
-      const amount = smoothstep(fwidth(sd), fwidth(sd).negate(), sd).mul(c.z);
-      caret.mulAssign(mix(vec3(1), u.caretInk.element(index), amount));
+      const caret = u.carets.element(index);
+      const t = p.sub(caret.xy);
+      const sd = max(abs(t.x).sub(0.0024), abs(t.y).sub(caret.z));
+      colour.assign(mix(colour, u.caretInk.element(index), inside(sd).mul(caret.w)));
     }
 
-    // Paper: its tint, a faint edge, and nothing outside its rounded rectangle.
-    const local = p.sub(u.paperRect.xy);
-    const edgeDistance = roundedBox(local, u.paperRect.zw, float(0.012));
-    const inPaper = smoothstep(fwidth(edgeDistance), fwidth(edgeDistance).negate(), edgeDistance);
-    const edge = smoothstep(0.004, 0.0, abs(edgeDistance.add(0.002)));
-
-    const ink = mix(u.ink, u.wetInk, wet);
-    const colour = vec3(u.paper).toVar();
-    colour.mulAssign(mix(vec3(1), u.screen, tintDot));
-    colour.mulAssign(mix(vec3(1), ink, text));
-    colour.mulAssign(mix(vec3(1), u.ink, mark.mul(0.9)));
-    colour.mulAssign(caret);
-    colour.mulAssign(mix(1, 0.8, edge));
-    return mix(vec3(1), colour, inPaper.mul(u.visible));
+    // A thin darker edge, so a sheet shows against another just like it.
+    const edge = min(sheetEdge, tabEdge);
+    return mix(colour, u.ink, smoothstep(-0.0035, 0, edge).mul(0.22)).mul(u.light);
   })();
+  material.opacityNode = inside(min(sheetEdge, tabEdge)).mul(u.visible);
 
   return { material, uniforms: u };
 }
@@ -230,19 +164,13 @@ export function createDeskMaterial({ size }) {
   return { material, uniforms: u };
 }
 
-/** A soft shadow cast on the glass by a lifted sheet (room light from above). */
-export function createShadowMaterial(paperRect) {
-  const u = {
-    amount: uniform(0),
-    blur: uniform(0.02),
-    tone: uniform(new Color('#4d4866')),
-  };
+/** The soft shadow a lifted sheet casts on whatever is under it (room light from above). */
+export function createShadowMaterial() {
+  const u = { amount: uniform(0), blur: uniform(0.02), tone: uniform(new Color('#4d4866')) };
   const material = multiply(new MeshBasicNodeMaterial());
   material.colorNode = Fn(() => {
-    const p = positionGeometry.xy.sub(vec2(paperRect[0], paperRect[1]));
-    const sd = roundedBox(p, vec2(paperRect[2], paperRect[3]), float(0.02));
-    const shade = smoothstep(u.blur, u.blur.negate(), sd).mul(u.amount);
-    return mix(vec3(1), u.tone, shade);
+    const sd = roundedBox(positionGeometry.xy, vec2(...HALF), float(0.02));
+    return mix(vec3(1), u.tone, smoothstep(u.blur, u.blur.negate(), sd).mul(u.amount));
   })();
   return { material, uniforms: u };
 }

@@ -1,56 +1,38 @@
-// Where the camera looks from for each part of the story, framed so the stack of copies fits the
-// stage at any aspect ratio. Moves on the same critically damped springs as the copies.
-import { channel, retarget, settleNow, springStep } from '../animator.js';
-
+// Where the camera looks from in each part of the story. A view names the part of the table that
+// must fit (`width` by `height`, in scene units, around x and z), so the words stay as large as the
+// stage allows at any shape. `wide` is the stage beside the text; `narrow` is the band on a phone,
+// which shows the top of the page, where the writing is.
 const DEG = Math.PI / 180;
 
-export const CAMERA_PRESETS = {
-  hero: { elevation: 57, yaw: -15, reach: 1, tx: 0.01, ty: 0, tz: 0.01 },
-  offline: { elevation: 46, yaw: -21, reach: 1.03, tx: 0.03, ty: 0.05, tz: 0 },
-  stored: { elevation: 53, yaw: -13, reach: 1, tx: 0, ty: 0, tz: 0 },
-  history: { elevation: 63, yaw: -9, reach: 0.98, tx: 0, ty: 0, tz: 0 },
-  try: { elevation: 61, yaw: -9, reach: 0.98, tx: 0.02, ty: 0, tz: 0 },
+const VIEWS = {
+  wide: {
+    together: { elevation: 68, yaw: -7, width: 1.2, height: 1.12, x: 0, z: -0.24 },
+    apart: { elevation: 66, yaw: -6, width: 1.66, height: 1.3, x: 0.23, z: -0.14 },
+    history: { elevation: 72, yaw: -4, width: 2.0, height: 1.72, x: -0.14, z: 0.0 },
+    demo: { elevation: 68, yaw: -5, width: 2.02, height: 1.3, x: 0, z: -0.12 },
+  },
+  narrow: {
+    together: { elevation: 66, yaw: -5, width: 1.1, height: 0.84, x: 0, z: -0.34 },
+    apart: { elevation: 64, yaw: -5, width: 1.18, height: 1.06, x: 0.03, z: -0.22 },
+    history: { elevation: 70, yaw: -3, width: 1.96, height: 1.72, x: -0.14, z: 0.0 },
+    demo: { elevation: 66, yaw: -4, width: 1.3, height: 1.04, x: 0, z: -0.2 },
+  },
 };
 
-const FIELDS = ['elevation', 'yaw', 'reach', 'tx', 'ty', 'tz', 'px', 'py'];
+/** Close in on the words while the copies are together; back far enough for both when they are not. */
+export function viewFor({ chapter, pages, lifted }, narrow) {
+  const apart = lifted || Object.values(pages).some((page) => page.slipped);
+  const view = chapter === 'history' ? 'history' : !apart ? 'together' : chapter === 'try' ? 'demo' : 'apart';
+  return VIEWS[narrow ? 'narrow' : 'wide'][view];
+}
 
-export class CameraRig {
-  /** @param {number} radius  the part of the scene that must fit: the whole pad (1.2), or just the sheets (0.95) */
-  constructor(radius = 1.2) {
-    this.radius = radius;
-    this.channels = Object.fromEntries(FIELDS.map((field) => [field, channel(0, field === 'px' || field === 'py' ? 4 : 3.2)]));
-    this.setPreset('hero', true);
-  }
-
-  setPreset(name, instant) {
-    const preset = CAMERA_PRESETS[name] ?? CAMERA_PRESETS.hero;
-    for (const [field, value] of Object.entries(preset)) {
-      retarget(this.channels[field], value, 0);
-      if (instant) settleNow(this.channels[field]);
-    }
-  }
-
-  /** Positions the camera; returns true while it is still moving. */
-  step(camera, size, pointer, dt) {
-    const c = this.channels;
-    retarget(c.px, pointer.x, 0);
-    retarget(c.py, pointer.y, 0);
-    let moving = false;
-    for (const field of FIELDS) moving = springStep(c[field], dt, 0) || moving;
-
-    const aspect = size.width / Math.max(1, size.height);
-    const halfV = (camera.fov * DEG) / 2;
-    const halfH = Math.atan(Math.tan(halfV) * aspect);
-    const distance = (this.radius / Math.sin(Math.min(halfV, halfH))) * c.reach.value;
-
-    const elevation = (c.elevation.value - c.py.value * 2.2) * DEG;
-    const yaw = (c.yaw.value + c.px.value * 3.5) * DEG;
-    camera.position.set(
-      c.tx.value + distance * Math.cos(elevation) * Math.sin(yaw),
-      c.ty.value + distance * Math.sin(elevation),
-      c.tz.value + distance * Math.cos(elevation) * Math.cos(yaw),
-    );
-    camera.lookAt(c.tx.value, c.ty.value, c.tz.value);
-    return moving;
-  }
+/** Places the camera for a view, leaning a little with the pointer (`px`, `py`: -1 to 1). */
+export function aim(camera, size, { elevation, yaw, width, height, x, z, px, py }) {
+  const halfV = (camera.fov * DEG) / 2;
+  const halfH = Math.atan(Math.tan(halfV) * (size.width / Math.max(1, size.height)));
+  const up = (elevation - py * 1.6) * DEG;
+  const around = (yaw + px * 2.4) * DEG;
+  const distance = Math.max(width / 2 / Math.tan(halfH), (height / 2) * (Math.sin(up) / Math.tan(halfV) + Math.cos(up)));
+  camera.position.set(x + distance * Math.cos(up) * Math.sin(around), distance * Math.sin(up), z + distance * Math.cos(up) * Math.cos(around));
+  camera.lookAt(x, 0, z);
 }

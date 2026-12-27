@@ -7,9 +7,14 @@
 .ss-landing {
   --landing-header: 4rem;
   --landing-gutter: 1.25rem;
+  --band: clamp(17rem, 44svh, 26rem); /* the table's height above the story on a phone */
   background: var(--desk);
   color: var(--ink);
   min-height: 100dvh;
+}
+/* Whatever is scrolled or tabbed to stops clear of the header. */
+:root:has(.ss-landing) {
+  scroll-padding-top: 4rem;
 }
 
 /* ---- Header ------------------------------------------------------------------------- */
@@ -19,7 +24,6 @@
   top: 0;
   z-index: 30;
   background: var(--desk);
-  border-bottom: 1px solid var(--rule);
 }
 .ss-landing-bar {
   max-width: 90rem;
@@ -28,7 +32,7 @@
   padding: 0 var(--landing-gutter);
   display: flex;
   align-items: center;
-  gap: 2rem;
+  gap: min(2.5rem, 4vw);
 }
 .ss-landing-nav {
   display: none;
@@ -37,9 +41,12 @@
 .ss-landing-nav a,
 .ss-landing-signin,
 .ss-footer-links a {
-  font-weight: 600;
   color: var(--ink);
   text-decoration: none;
+}
+.ss-landing-signin {
+  padding: 0.6rem 0.25rem;
+  white-space: nowrap;
 }
 .ss-landing-nav a:hover,
 .ss-landing-signin:hover,
@@ -54,14 +61,21 @@
   align-items: center;
   gap: 1rem;
 }
-.ss-landing-signin {
-  padding: 0.6rem 0.25rem;
-  white-space: nowrap;
-}
 .ss-footer-theme {
   display: none;
 }
-/* On a phone the header keeps the name and the two ways in; the theme control moves to the footer. */
+/* One filled button at a time: the header's is an outline while the opening's is in view. */
+.ss-landing:not(.is-past-opening) .ss-landing-cta {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--rule-strong);
+  color: var(--ink);
+}
+.ss-landing:not(.is-past-opening) .ss-landing-cta:hover {
+  box-shadow: inset 0 0 0 1px var(--carbon);
+  color: var(--carbon);
+}
+/* On a phone the header keeps the name and Sign in. The button appears between them once the one
+   in the opening has scrolled away (table-story.js), and the theme control is in the footer. */
 @media (max-width: 30rem) {
   .ss-landing {
     --landing-gutter: 1rem;
@@ -70,7 +84,14 @@
     gap: 0.5rem;
   }
   .ss-landing-actions {
-    gap: 0.5rem;
+    flex-direction: row-reverse;
+    gap: 0.75rem;
+  }
+  .ss-landing-actions .ss-landing-cta {
+    visibility: hidden;
+    opacity: 0;
+    font-size: 0.875rem;
+    padding-inline: 0.625rem;
   }
   .ss-landing-theme {
     display: none;
@@ -79,19 +100,7 @@
     display: block;
   }
 }
-@media (max-width: 26rem) {
-  .ss-landing-bar,
-  .ss-landing-actions {
-    gap: 0.4rem;
-  }
-  .ss-landing-actions a {
-    font-size: 0.875rem;
-  }
-  .ss-landing-actions a:last-child {
-    padding-inline: 0.625rem;
-  }
-}
-@media (max-width: 22.25rem) {
+@media (max-width: 22rem) {
   .ss-landing-header a[href='/'] > span {
     position: absolute;
     width: 1px;
@@ -101,336 +110,338 @@
   }
 }
 
-/* ---- Story: hero and chapters beside the sticky stage --------------------------------- */
+/* ---- Words ---------------------------------------------------------------------------- */
 
-.ss-story {
-  max-width: 90rem;
-  margin: 0 auto;
-  padding: 0 var(--landing-gutter);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.ss-hero {
-  padding: 2.75rem 0 2rem;
+.ss-h1,
+.ss-h2 {
+  margin: 0;
+  font-family: var(--font-writing);
 }
 .ss-h1 {
   position: relative;
-  isolation: isolate;
-  margin: 0;
-  font-family: var(--font-writing);
-  font-size: clamp(2.4rem, 1.45rem + 3.6vw, 4.6rem);
-  font-weight: 560;
+  font-size: clamp(2.5rem, 1.6rem + 3.4vw, 3.6rem);
+  font-weight: 540;
   font-variation-settings: 'opsz' 72;
-  line-height: 1.03;
-  letter-spacing: -0.024em;
+  line-height: 1.04;
+  letter-spacing: -0.022em;
 }
-/* The headline arrives out of register, its carbon plate offset, and settles into place: the
-   same moment the light table plays. The plate ends exactly under the ink and then fades. */
-.ss-h1-plate {
+.ss-h1-copy {
   position: absolute;
   inset: 0;
-  z-index: -1;
   color: var(--carbon);
   opacity: 0;
-  animation: ss-headline-register 1100ms cubic-bezier(0.2, 0.7, 0.2, 1) 300ms both;
   pointer-events: none;
   user-select: none;
 }
-@keyframes ss-headline-register {
-  0% {
-    transform: translate(0.07em, -0.05em);
-    opacity: 0.85;
-  }
-  70% {
-    transform: translate(0, 0);
-    opacity: 0.85;
-  }
-  100% {
-    transform: translate(0, 0);
-    opacity: 0;
-  }
+.ss-h2 {
+  font-size: clamp(1.875rem, 1.45rem + 1.6vw, 2.75rem);
+  font-weight: 560;
+  font-variation-settings: 'opsz' 48;
+  line-height: 1.12;
+  letter-spacing: -0.014em;
 }
 .ss-lede {
-  max-width: 36rem;
+  max-width: 34rem;
   margin: 1.5rem 0 0;
-  font-size: 1.15rem;
+  font-size: 1.1875rem;
   line-height: 1.6;
-  color: var(--graphite);
 }
 .ss-hero-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem 1rem;
+  gap: 1rem 1.5rem;
   margin-top: 2rem;
 }
-.ss-text-link,
-.ss-how-note a,
-.ss-colophon a {
+.ss-text-link {
+  padding: 0.6rem 0;
   color: var(--carbon);
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.ss-chapter > p,
+.ss-try > p {
+  max-width: 33rem;
+  margin: 1rem 0 0;
+  font-size: 1.125rem;
+  line-height: 1.6;
+}
+.ss-chapter > .ss-status-sample {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 1.25rem;
+  font-size: 1rem;
+}
 
+/* ---- The story and its table ----------------------------------------------------------- */
+
+.ss-tabletop {
+  max-width: 90rem;
+  margin: 0 auto;
+  padding: 0 var(--landing-gutter);
+}
+.ss-hero {
+  padding: 2rem 0 1.5rem;
+}
 .ss-story-stage {
   position: sticky;
   top: var(--landing-header);
   z-index: 10;
-  height: clamp(14rem, 38svh, 22rem);
+  height: var(--band);
   margin: 0 calc(var(--landing-gutter) * -1);
   background: var(--desk);
-  border-bottom: 1px solid var(--rule);
 }
-
+/* The words pass under the table, fading out at its edge. */
+.ss-story-stage::after {
+  content: '';
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 1.5rem;
+  background: linear-gradient(var(--desk), transparent);
+  pointer-events: none;
+}
 .ss-chapter {
-  min-height: 62svh;
-  padding: 3rem 0;
-  scroll-margin-top: calc(var(--landing-header) + clamp(14rem, 38svh, 22rem));
-}
-.ss-chapter > p,
-.ss-band-inner > p {
-  max-width: 34rem;
-  margin: 1rem 0 0;
-  font-size: 1.075rem;
-  line-height: 1.65;
-}
-.ss-chapter em {
-  font-style: normal;
-  font-weight: 700;
-}
-.ss-h2 {
-  margin: 0;
-  font-family: var(--font-writing);
-  font-size: clamp(1.75rem, 1.35rem + 1.5vw, 2.6rem);
-  font-weight: 580;
-  font-variation-settings: 'opsz' 48;
-  line-height: 1.1;
-  letter-spacing: -0.015em;
-}
-.ss-status-sample {
-  display: inline-flex;
-  align-items: flex-start;
-  gap: 0.65rem;
-  max-width: 34rem;
-  margin: 1.25rem 0 0;
-  padding: 0.7rem 1rem;
-  border: 1px solid var(--rule);
-  border-radius: 8px;
-  background: var(--sheet);
-  font-size: 0.98rem;
-  line-height: 1.45;
-}
-.ss-status-sample svg {
-  margin-top: 1px;
+  min-height: 46svh;
+  padding: 2.5rem 0;
+  scroll-margin-top: var(--band);
 }
 .ss-try {
-  min-height: 0;
-  padding-bottom: 4rem;
+  padding: 2rem 0 5rem;
 }
-.ss-try > p {
-  margin-bottom: 1.5rem;
+.ss-demo {
+  max-width: 33rem;
+  min-height: 27rem;
+  margin-top: 1.5rem;
 }
-.ss-demo-placeholder {
-  height: 34rem;
-  border: 1px dashed var(--rule);
-  border-radius: 10px;
-}
-
-/* ---- The stage ---------------------------------------------------------------------- */
 
 .ss-stage {
   position: relative;
   height: 100%;
   margin: 0;
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto auto;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr);
 }
 .ss-stage-poster,
 .ss-stage-canvas {
-  grid-row: 1;
-  grid-column: 1;
+  grid-area: 1 / 1;
   position: relative;
   min-height: 0;
 }
-.ss-stage-poster {
-  transition: opacity 500ms ease 120ms;
-}
 .ss-stage-poster.is-covered {
-  opacity: 0;
+  visibility: hidden;
 }
 .ss-stage-canvas {
-  opacity: 0;
-  transition: opacity 500ms ease;
-  /* The pad's light spills past the canvas; fade the canvas into the desk at every edge. */
-  mask-image: linear-gradient(to right, transparent, #000 9%, #000 91%, transparent),
-    linear-gradient(to bottom, transparent, #000 7%, #000 93%, transparent);
-  mask-composite: intersect;
+  visibility: hidden;
 }
-.ss-stage-canvas.is-ready {
-  opacity: 1;
+/* The glass is larger than the stage; its light fades into the desk where the stage ends. On a
+   dark desk a long fade would look like smoke, so there it is short. */
+.ss-stage {
+  --fade-y: 12%;
+  --fade-x: 9%;
+}
+[data-theme='dark'] .ss-stage {
+  --fade-y: 3%;
+  --fade-x: 2%;
+}
+.ss-stage-canvas,
+.ss-stage-poster {
+  mask-image: linear-gradient(to top, transparent, #000 var(--fade-y), #000 95%, transparent);
 }
 .ss-stage-caption {
   grid-row: 3;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem 1rem;
-  padding: 0.5rem var(--landing-gutter) 0.75rem;
-  font-size: 0.85rem;
-  line-height: 1.45;
-  color: var(--graphite);
 }
-.ss-stage-caption p {
-  flex: 1 1 18rem;
-  margin: 0;
-  max-width: 44rem;
-}
-/* In the narrow band the chapter text right below says the same; keep the description for
-   screen readers and give the band to the drawing. */
-@media (max-width: 1023px) {
-  .ss-stage-caption p {
+/* In the band, the words right below say the same; the caption is there for screen readers. */
+@media (max-width: 63.99rem) {
+  .ss-stage-caption {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
-    white-space: nowrap;
   }
-  .ss-stage-caption {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    padding: 0 var(--landing-gutter) 0.6rem;
+  .ss-stage-caption button {
+    display: none;
   }
 }
 .ss-stage-control,
 .ss-stage-load {
   flex: none;
-  min-height: 2.5rem;
-  padding: 0 0.9rem;
+  min-height: 2.75rem;
+  padding: 0 1rem;
   border: 1px solid var(--rule-strong);
-  border-radius: 6px;
+  border-radius: 5px;
   background: var(--sheet);
-  color: var(--ink);
   font-weight: 600;
-  font-size: 0.9rem;
 }
 .ss-stage-control:hover,
 .ss-stage-load:hover {
   border-color: var(--carbon);
   color: var(--carbon);
 }
-.ss-stage-control[aria-pressed='true'] {
-  border-color: var(--carbon);
-  background: var(--carbon-wash);
-  color: var(--carbon);
+.ss-stage-control:active,
+.ss-stage-load:active {
+  scale: 0.97;
 }
 .ss-stage-note {
   grid-row: 2;
   margin: 0;
   padding: 0 var(--landing-gutter);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   color: var(--graphite);
 }
 .ss-stage-load {
   position: absolute;
   left: var(--landing-gutter);
-  top: 0.75rem;
+  bottom: 1rem;
 }
 
-/* The SVG poster: the same table seen from above, tilted towards the camera's angle. */
+/* The still drawing: pages sized to the stage, set like the 3D ones (text-layout.js, over a
+   sheet 1219 of its units wide). --w is one sheet's width. */
 .ss-poster {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-items: center;
   overflow: hidden;
-  perspective: 1600px;
+  container-type: size;
+  perspective: 90rem;
 }
 .ss-poster-table {
-  width: auto;
-  height: 80%;
-  max-width: 92%;
-  overflow: visible;
-  transform: rotateX(44deg) rotateZ(-14deg);
-}
-.ss-poster-glass {
-  fill: #fdfcff;
-  stroke: #d3d0dd;
-  stroke-width: 9;
-  filter: drop-shadow(0 0 40px rgb(255 255 255 / 0.5));
-}
-[data-theme='dark'] {
-  .ss-poster-glass {
-    fill: #ebe8f4;
-    stroke: #46415e;
-    filter: drop-shadow(0 0 60px rgb(150 140 200 / 0.35));
-  }
+  --w: min(80cqw, 62cqh);
+  position: absolute;
+  left: calc(50% - var(--w) / 2);
+  top: calc(50% - var(--w) * 0.69);
+  width: var(--w);
+  height: calc(var(--w) * 1.414);
 }
 .ss-poster-sheet {
-  mix-blend-mode: multiply;
-  transition: transform 700ms cubic-bezier(0.2, 0.7, 0.2, 1), opacity 400ms ease;
+  position: absolute;
+  inset: 0;
+  padding: calc(var(--w) * 0.107) calc(var(--w) * 0.08) 0;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgb(33 29 51 / 0.14);
+  font-family: var(--font-writing);
+  font-size: calc(var(--w) * 0.0345);
+  line-height: calc(var(--w) * 0.0525);
+  color: #211d33;
+}
+.ss-poster-words {
+  height: 100%;
+  margin-left: calc(var(--w) * -0.05);
+  padding-left: calc(var(--w) * 0.05);
+  overflow: hidden;
+}
+/* The app's mark beside a paragraph the server lacks part of. */
+.ss-poster-words .is-waiting {
+  position: relative;
+}
+.ss-poster-words .is-waiting::before {
+  content: '';
+  position: absolute;
+  inset: calc(var(--w) * 0.005) auto calc(var(--w) * 0.005) calc(var(--w) * -0.036);
+  width: calc(var(--w) * 0.0074);
+  background: var(--wet);
+}
+.ss-poster-words > p {
+  margin: 0 0 calc(var(--w) * 0.0164);
+}
+.ss-poster-words > .ss-poster-title {
+  margin-bottom: calc(var(--w) * 0.036);
+  font-size: calc(var(--w) * 0.0492);
+  font-weight: 600;
+  line-height: calc(var(--w) * 0.0623);
+}
+.ss-poster-tab {
+  position: absolute;
+  bottom: 100%;
+  height: calc(var(--w) * 0.066);
+  border-radius: 4px 4px 0 0;
+  font-family: var(--font-ui);
+  font-size: calc(var(--w) * 0.0295);
+  font-weight: 650;
+  line-height: calc(var(--w) * 0.066);
+  text-align: center;
+}
+@media (max-width: 63.99rem) {
+  .ss-poster-table {
+    --w: min(90cqw, 118cqh);
+    top: calc(var(--w) * 0.1);
+  }
 }
 
-/* ---- Bands below the story ---------------------------------------------------------- */
+/* ---- The app --------------------------------------------------------------------------- */
 
-.ss-band,
-.ss-devices {
-  padding: clamp(4rem, 9vw, 7rem) var(--landing-gutter);
-  border-top: 1px solid var(--rule);
+.ss-app,
+.ss-start,
+.ss-landing-footer {
+  max-width: 90rem;
+  margin-inline: auto;
+  padding-inline: var(--landing-gutter);
 }
-.ss-band-inner {
-  max-width: 72rem;
-  margin: 0 auto;
+.ss-app {
+  padding-block: 3rem 5rem;
 }
-
-.ss-features {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
-  gap: 2.25rem 3rem;
-  margin: 2.5rem 0 0;
-}
-.ss-features dt {
-  font-weight: 700;
-  font-size: 1.05rem;
-}
-.ss-features dd {
-  margin: 0.4rem 0 0;
-  color: var(--graphite);
+.ss-app-lede {
+  max-width: 33rem;
+  margin: 1rem 0 0;
+  font-size: 1.125rem;
   line-height: 1.6;
 }
-
-.ss-devices-lede {
-  color: var(--graphite);
-}
-.ss-devices-proofs {
-  position: relative;
+.ss-shots {
   display: grid;
-  gap: 2rem;
-  margin-top: 2.5rem;
+  gap: 1.5rem;
+  margin-top: 2rem;
 }
-.ss-proof {
-  margin: 0;
-}
-.ss-proof img {
+.ss-shots img {
   display: block;
-  width: 100%;
   height: auto;
-  border-radius: 10px;
-  background: var(--sheet);
+  border-radius: 3px;
+}
+[data-theme='light'] .ss-shot-dark,
+[data-theme='dark'] .ss-shot-light {
+  display: none !important;
+}
+/* On a phone the phone comes first, large enough to read, and the laptop is cropped to its page. */
+.ss-shot-phone {
+  order: -1;
+  width: min(100%, 22rem);
+}
+.ss-shot-phone img {
+  width: 100%;
+  box-shadow: var(--shadow-lifted);
+}
+.ss-shot-laptop {
+  overflow: hidden;
+  aspect-ratio: 6 / 5;
+  border-radius: 3px;
   box-shadow: var(--shadow-sheet);
 }
-.ss-proof figcaption {
-  margin-top: 0.75rem;
-  font-size: 0.9rem;
-  color: var(--graphite);
+.ss-landing .ss-shot-laptop img {
+  width: 232%;
+  max-width: none;
+  margin-left: -47%;
 }
-.ss-proof-phone {
-  max-width: 17rem;
+.ss-facts {
+  max-width: 60rem;
+  margin: 3rem 0 0;
 }
+.ss-facts > div {
+  display: grid;
+  gap: 0.15rem 2rem;
+  padding: 0.9rem 0;
+  border-top: 1px solid var(--rule);
+}
+.ss-facts > div:last-child {
+  border-bottom: 1px solid var(--rule);
+}
+.ss-facts dt {
+  font-weight: 700;
+}
+.ss-facts dd {
+  margin: 0;
+  line-height: 1.55;
+}
+
 .ss-devices-scene {
   margin-top: 2.5rem;
 }
@@ -456,151 +467,160 @@
   font-size: 0.85rem;
 }
 
-.ss-steps {
-  list-style: none;
-  counter-reset: step;
-  display: grid;
-  gap: 1.5rem;
-  max-width: 44rem;
-  margin: 2.5rem 0 0;
-  padding: 0;
-}
-.ss-steps li {
-  counter-increment: step;
-  display: grid;
-  grid-template-columns: 2.75rem minmax(0, 1fr);
-  font-size: 1.05rem;
-  line-height: 1.6;
-}
-.ss-steps li::before {
-  content: counter(step);
-  font-family: var(--font-writing);
-  font-size: 1.6rem;
-  font-weight: 600;
-  line-height: 1.1;
-  color: var(--carbon);
-}
-.ss-steps strong {
-  font-weight: 700;
-}
-.ss-how-note {
-  color: var(--graphite);
-}
+/* ---- The end --------------------------------------------------------------------------- */
 
 .ss-start {
-  padding: clamp(3rem, 8vw, 6rem) var(--landing-gutter);
+  padding-block: 1rem 5rem;
 }
-.ss-start .ss-band-inner {
-  padding: clamp(2rem, 5vw, 4rem);
-  border-radius: 12px;
+/* A blank page, waiting. */
+.ss-start-sheet {
+  padding: clamp(2rem, 5vw, 4.5rem) clamp(1.5rem, 5vw, 5rem) clamp(4rem, 12vw, 10rem);
+  border-radius: 3px;
   background: var(--sheet);
   box-shadow: var(--shadow-sheet);
 }
-
+.ss-start p {
+  max-width: 33rem;
+  margin: 1rem 0 1.75rem;
+  font-size: 1.125rem;
+  line-height: 1.6;
+}
 .ss-landing-footer {
-  padding: 3rem var(--landing-gutter) 4rem;
-  border-top: 1px solid var(--rule);
-}
-.ss-landing-footer-inner {
-  max-width: 72rem;
-  margin: 0 auto;
-  display: grid;
-  gap: 2rem;
-}
-.ss-footer-brand p {
-  margin: 0.5rem 0 0;
-  color: var(--graphite);
+  padding-block: 0 2.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 2rem;
 }
 .ss-footer-links {
   display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
 }
-.ss-colophon {
-  max-width: 34rem;
-  margin: 0;
-  font-size: 0.9rem;
-  line-height: 1.6;
-  color: var(--graphite);
+.ss-footer-links a {
+  padding: 0.6rem 0;
 }
 
-/* ---- Wider screens ------------------------------------------------------------------ */
+/* ---- Wider screens --------------------------------------------------------------------- */
 
-@media (min-width: 720px) {
+/* A phone on its side, or a zoomed-in window, has no room for the table and the words at once: the
+   table scrolls away with the page. */
+@media (max-width: 63.99rem) and (max-height: 34rem) {
+  .ss-story-stage {
+    position: relative;
+    top: auto;
+  }
+  .ss-landing .ss-chapter {
+    min-height: 0;
+    scroll-margin-top: 0;
+  }
+}
+@media (min-width: 45rem) {
   .ss-landing {
     --landing-gutter: 2rem;
   }
-  .ss-devices-proofs {
-    grid-template-columns: minmax(0, 1fr) 15rem;
-    align-items: end;
+  .ss-shots {
+    grid-template-columns: minmax(0, 1fr) 19.5%;
+    gap: 0;
+    align-items: start;
   }
-  .ss-landing-footer-inner {
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.4fr);
+  .ss-shot-laptop {
+    aspect-ratio: auto;
+  }
+  .ss-landing .ss-shot-laptop img {
+    width: 100%;
+    margin-left: 0;
+  }
+  /* The phone's copy has unsent changes, so it lies out of line with the laptop's. */
+  .ss-shot-phone {
+    order: 0;
+    width: 100%;
+    margin: 16% 0 0 -0.75rem;
+    rotate: 2deg;
+  }
+  .ss-facts > div {
+    grid-template-columns: 11rem minmax(0, 1fr);
+  }
+  .ss-chapter {
+    min-height: 36svh;
+  }
+  .ss-demo {
+    max-width: none;
   }
 }
-
-@media (min-width: 900px) {
+@media (min-width: 56rem) {
   .ss-landing-nav {
     display: flex;
   }
 }
-
-@media (min-width: 1024px) {
+@media (min-width: 64rem) {
+  .ss-demo {
+    max-width: 33rem;
+  }
+  .ss-tabletop {
+    display: grid;
+    grid-template-columns: minmax(0, 31rem) minmax(0, 1fr);
+    column-gap: clamp(2rem, 4vw, 4rem);
+  }
   .ss-story {
-    grid-template-columns: minmax(0, 33rem) minmax(0, 1fr);
-    grid-template-areas:
-      'hero stage'
-      'chapters stage';
-    column-gap: clamp(2rem, 5vw, 5.5rem);
+    display: contents;
+  }
+  .ss-hero,
+  .ss-chapters,
+  .ss-try {
+    grid-column: 1;
   }
   .ss-hero {
-    grid-area: hero;
     min-height: calc(100svh - var(--landing-header));
+    padding: 0 0 12svh;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    padding: 3rem 0 5rem;
-  }
-  .ss-chapters {
-    grid-area: chapters;
   }
   .ss-story-stage {
-    grid-area: stage;
-    position: relative;
-    top: auto;
-    height: auto;
-    margin: 0 calc(var(--landing-gutter) * -1) 0 0;
-    background: none;
-    border: 0;
-  }
-  .ss-stage {
-    position: sticky;
-    top: var(--landing-header);
+    grid-column: 2;
+    grid-row: 1 / span 3;
     height: calc(100svh - var(--landing-header));
+    margin: 0 calc(var(--landing-gutter) * -1) 0 0;
   }
-  .ss-chapter {
-    min-height: 92svh;
+  .ss-story-stage::after {
+    content: none;
+  }
+  .ss-stage-canvas,
+  .ss-stage-poster {
+    mask-image: linear-gradient(to top, transparent, #000 var(--fade-y)), linear-gradient(to right, transparent, #000 var(--fade-x));
+    mask-composite: intersect;
+  }
+  .ss-chapter,
+  .ss-try {
+    min-height: 74svh;
+    padding: 0;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    padding: 4rem 0;
-    scroll-margin-top: var(--landing-header);
+    scroll-margin-top: 0;
   }
   .ss-try {
-    min-height: 0;
-    padding: 6rem 0 7rem;
-  }
-  .ss-stage-note {
-    padding: 0 var(--landing-gutter) 0 0;
+    min-height: calc(100svh - var(--landing-header));
+    padding-block: 1.5rem;
   }
   .ss-stage-caption {
-    padding: 0.5rem var(--landing-gutter) 1.25rem 0;
-    font-size: 0.92rem;
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    min-height: 5rem;
+    padding: 0.5rem var(--landing-gutter) 1.5rem 0;
+    color: var(--graphite);
+  }
+  .ss-stage-caption p {
+    flex: 1;
+    max-width: 32rem;
+    margin: 0;
   }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .ss-h1-plate {
-    display: none;
+@media (min-width: 91rem) {
+  .ss-stage-canvas,
+  .ss-stage-poster {
+    mask-image: linear-gradient(to top, transparent, #000 var(--fade-y)), linear-gradient(to right, transparent, #000 var(--fade-x), #000 calc(100% - var(--fade-x)), transparent);
   }
 }

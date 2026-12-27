@@ -1,7 +1,8 @@
 // Hosts the light table. Decides whether the 3D scene runs at all, loads it only when the stage
-// is about to be seen, pauses it while off screen, and keeps the SVG poster underneath as the
+// is about to be seen, pauses it while off screen, and keeps a still drawing underneath as the
 // loading state and as the fallback when WebGPU and WebGL are missing or fail.
 import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { gsap, reducedMotion as prefersStill, useGSAP } from '../../ui/motion.js';
 import { StagePoster } from './StagePoster.jsx';
 
 const LightTable = lazy(() => import('./three/LightTable.jsx'));
@@ -74,11 +75,14 @@ export function StageFrame({ store, label, children }) {
   const [reason, setReason] = useState(start.reason ?? null);
   const [mounted, setMounted] = useState(false); // 3D chunk requested
   const [backend, setBackend] = useState(null); // 'webgpu' | 'webgl2' once the first frame is drawn
+  const [covered, setCovered] = useState(false); // the 3D table hides the still one
   const reducedMotion = useReducedMotion();
   const motionRef = useRef(!reducedMotion);
   const activeRef = useRef(true);
   const invalidateRef = useRef(null);
   const frames = useRef(0);
+  const starting = useRef(null); // the backend, until its first frame has been drawn
+  const canvasRef = useRef(null);
 
   useEffect(() => {
     motionRef.current = !reducedMotion;
@@ -113,7 +117,7 @@ export function StageFrame({ store, label, children }) {
       activeRef.current = visible && document.visibilityState === 'visible';
       element.dataset.active = String(activeRef.current);
       if (activeRef.current) invalidateRef.current?.();
-    });
+    }, { rootMargin: '-64px 0px 0px 0px' }); // behind the header is off screen
     observer.observe(element);
     const onVisibility = () => {
       activeRef.current = document.visibilityState === 'visible' && element.dataset.active !== 'false';
@@ -138,7 +142,7 @@ export function StageFrame({ store, label, children }) {
       // A lost device or context is not recoverable here: return to the still.
       state.gl.onDeviceLost = () => fallBack('lost');
       frames.current = 0;
-      setBackend(name);
+      starting.current = name;
     },
     [fallBack],
   );
@@ -146,22 +150,36 @@ export function StageFrame({ store, label, children }) {
   const onFrame = useCallback((diagnosis) => {
     frames.current += 1;
     if (!frameRef.current) return;
+    if (starting.current) {
+      setBackend(starting.current);
+      starting.current = null;
+    }
     frameRef.current.dataset.frames = String(frames.current);
     // ?stage-debug: why frames are being drawn (used by the end-to-end tests' failure messages).
     if (diagnosis) frameRef.current.dataset.debug = JSON.stringify(diagnosis);
   }, []);
 
-  const small = typeof window !== 'undefined' && window.innerWidth < 640;
-  const coarse = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+  // The 3D table fades in over the still one, which shows the same page.
+  useGSAP(
+    () => {
+      if (backend) gsap.fromTo(canvasRef.current, { autoAlpha: 0 }, { autoAlpha: 1, duration: prefersStill() ? 0 : 0.35, ease: 'none', onComplete: () => setCovered(true) });
+      else setCovered(false);
+    },
+    { dependencies: [backend] },
+  );
+
+  // Below this the stage is a band above the text (landing.css), and shows the top of the page.
+  const [narrow] = useState(() => window.matchMedia('(max-width: 63.99rem)').matches);
+  const coarse = window.matchMedia('(pointer: coarse)').matches;
   const rendererName = tier === 'poster' ? 'poster' : backend ?? 'loading';
 
   return (
     <figure ref={frameRef} className="ss-stage" data-renderer={rendererName} aria-label={label}>
-      <div className={`ss-stage-poster ${backend && tier === '3d' ? 'is-covered' : ''}`}>
-        <StagePoster store={store} />
+      <div className={`ss-stage-poster ${covered ? 'is-covered' : ''}`}>
+        <StagePoster store={store} narrow={narrow} />
       </div>
       {tier === '3d' && mounted && (
-        <div className={`ss-stage-canvas ${backend ? 'is-ready' : ''}`} aria-hidden="true">
+        <div ref={canvasRef} className="ss-stage-canvas" aria-hidden="true">
           <RendererBoundary onError={() => fallBack('failed')}>
             <Suspense fallback={null}>
               <LightTable
@@ -172,8 +190,7 @@ export function StageFrame({ store, label, children }) {
                 onReady={onReady}
                 onFrame={onFrame}
                 maxDpr={coarse ? 1.5 : 1.75}
-                pitch={small ? 0.0155 : 0.0125}
-                framing={small ? 'sheets' : 'pad'}
+                narrow={narrow}
               />
             </Suspense>
           </RendererBoundary>

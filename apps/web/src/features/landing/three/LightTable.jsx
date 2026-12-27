@@ -13,18 +13,21 @@ function readColours() {
   const dark = currentTheme() === 'dark';
   const surround = style.getPropertyValue('--desk').trim() || (dark ? '#14121c' : '#e6e4ec');
   return dark
-    ? { surround, spill: '#3b3656', spillStrength: 0.75, glow: '#ebe8f4', grid: '#cfcadf', bezel: '#46415e', metal: '#4a4562' }
-    : { surround, spill: '#f6f5fb', spillStrength: 0.6, glow: '#fdfcff', grid: '#dedaeb', bezel: '#d3d0dd', metal: '#aaa6b9' };
+    ? { surround, spill: '#3b3656', spillStrength: 0.75, glow: '#767089', grid: '#676179', bezel: '#46415e', metal: '#4a4562', paper: 0.88 }
+    : { surround, spill: '#f6f5fb', spillStrength: 0.6, glow: '#f3f1f9', grid: '#dcd8ea', bezel: '#d3d0dd', metal: '#aaa6b9', paper: 1 };
 }
 
 const debug = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('stage-debug');
 
-function TableScene({ store, activeRef, motionRef, onFrame, pitch, framing }) {
+function TableScene({ store, activeRef, motionRef, onFrame, narrow }) {
   const invalidate = useThree((state) => state.invalidate);
   const camera = useThree((state) => state.camera);
   const size = useThree((state) => state.size);
   const gl = useThree((state) => state.gl);
-  const engine = useMemo(() => new LightTableEngine(gl, { pitch, framing }), [gl, pitch, framing]);
+  const engine = useMemo(() => new LightTableEngine(gl, { narrow }), [gl, narrow]);
+
+  // Off screen, changes are made but not drawn: StageFrame asks for a frame when the stage returns.
+  useEffect(() => engine.onChange(() => activeRef.current && invalidate()), [engine, activeRef, invalidate]);
 
   useEffect(() => () => engine.dispose(), [engine]);
 
@@ -42,20 +45,14 @@ function TableScene({ store, activeRef, motionRef, onFrame, pitch, framing }) {
     return onThemeChange(apply);
   }, [engine, invalidate, activeRef]);
 
-  // Follow the story. Off screen, the change is recorded but not drawn: StageFrame asks for a
-  // frame when the stage comes back into view.
   useEffect(() => {
     engine.show(store.get(), { motion: motionRef.current });
-    invalidate();
-    return store.subscribe((state) => {
-      engine.show(state, { motion: motionRef.current });
-      if (activeRef.current) invalidate();
-    });
-  }, [engine, store, invalidate, motionRef, activeRef]);
+    return store.subscribe((state) => engine.show(state, { motion: motionRef.current }));
+  }, [engine, store, motionRef]);
 
   // A fine pointer (mouse or pen) tilts the view a little, and in the opening chapter can drag your
-  // copy out of register; let go and it settles back. Touch scrolls the page instead. The same
-  // action is available to everyone through the "Pull my copy out of register" button.
+  // copy aside to look beneath; let go and it settles back. Touch scrolls the page instead. The
+  // "Lift my copy" button does the same for everyone.
   useEffect(() => {
     const element = gl.domElement;
     const fine = window.matchMedia('(pointer: fine)');
@@ -86,7 +83,7 @@ function TableScene({ store, activeRef, motionRef, onFrame, pitch, framing }) {
       if (dragging !== event.pointerId) return;
       dragging = null;
       element.style.cursor = '';
-      engine.endDrag(store.get());
+      engine.endDrag();
       invalidate();
     };
     const leave = () => {
@@ -125,10 +122,9 @@ function TableScene({ store, activeRef, motionRef, onFrame, pitch, framing }) {
  * @param {(backend: 'webgpu' | 'webgl2', state: object) => void} props.onReady
  * @param {() => void} props.onFrame
  * @param {number} props.maxDpr
- * @param {number} props.pitch  halftone screen pitch (coarser on small screens)
- * @param {'pad' | 'sheets'} props.framing  frame the whole pad, or just the sheets (small screens)
+ * @param {boolean} props.narrow  the stage is the band on a phone or tablet, not the column beside the text
  */
-export default function LightTable({ store, forceWebGL, activeRef, motionRef, onReady, onFrame, maxDpr, pitch, framing }) {
+export default function LightTable({ store, forceWebGL, activeRef, motionRef, onReady, onFrame, maxDpr, narrow }) {
   return (
     <Canvas
       frameloop="demand"
@@ -153,7 +149,7 @@ export default function LightTable({ store, forceWebGL, activeRef, motionRef, on
       }}
       style={{ touchAction: 'pan-y' }}
     >
-      <TableScene store={store} activeRef={activeRef} motionRef={motionRef} onFrame={onFrame} pitch={pitch} framing={framing} />
+      <TableScene store={store} activeRef={activeRef} motionRef={motionRef} onFrame={onFrame} narrow={narrow} />
     </Canvas>
   );
 }

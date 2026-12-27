@@ -40,16 +40,6 @@ export function isAllowedLink(url) {
   return typeof url === 'string' && ALLOWED_LINK.test(url.trim());
 }
 
-function caret(user) {
-  const element = document.createElement('span');
-  element.className = `ss-caret ${plyClass(user.ply)}`;
-  const label = document.createElement('span');
-  label.className = 'ss-caret__label';
-  label.textContent = user.name ?? 'Someone';
-  element.append(label);
-  return element;
-}
-
 function remoteSelection(user) {
   return { class: `ss-remote-selection ${plyClass(user.ply)}` };
 }
@@ -79,7 +69,7 @@ export function schemaExtensions() {
   ];
 }
 
-export function buildExtensions({ session, user }) {
+export function buildExtensions({ session, user, renderCaret }) {
   return [
     ...schemaExtensions(),
     Placeholder.configure({
@@ -95,7 +85,7 @@ export function buildExtensions({ session, user }) {
     CollaborationCaret.configure({
       provider: session,
       user: { name: user.name, ply: user.ply },
-      render: caret,
+      render: renderCaret,
       selectionRender: remoteSelection,
     }),
     PendingInk,

@@ -12,6 +12,12 @@ function normalise(input) {
   return `https://${value}`;
 }
 
+/** An address the browser can open: "example.com/map", but not "the map". */
+function isAddress(href) {
+  if (/^mailto:/i.test(href)) return /^mailto:[^\s@]+@[^\s@]+$/i.test(href);
+  return !/\s/.test(href) && URL.canParse(href);
+}
+
 /** Mounted only while the dialog is open, so it starts from the link under the cursor. */
 function LinkForm({ editor, onClose }) {
   const current = editor.getAttributes('link').href ?? '';
@@ -28,6 +34,10 @@ function LinkForm({ editor, onClose }) {
     }
     if (!isAllowedLink(href)) {
       setError('Links must start with https://, http:// or mailto:.');
+      return;
+    }
+    if (!isAddress(href)) {
+      setError('That isn’t a web address. Try something like example.com or name@example.com.');
       return;
     }
     const { empty } = editor.state.selection;

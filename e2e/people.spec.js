@@ -41,7 +41,8 @@ const role = (page, name) => page.getByRole('button', { name: new RegExp(`^Role 
 
 test('the members page keeps its place while the people arrive', async ({ browser }) => {
   const { ownerPage: page, home } = await two(browser, 'Steady');
-  for (const width of [390, 1440]) {
+  await inviteLink(page, home, 'gus@people.example'); // one invitation waiting, which the page can't know beforehand
+  for (const width of [360, 390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     let release;
     const held = new Promise((resolve) => (release = resolve));
@@ -56,6 +57,7 @@ test('the members page keeps its place while the people arrive', async ({ browse
     release();
     await expect(list).toHaveAttribute('aria-busy', 'false');
     await expect(role(page, 'Edwin')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Waiting to join' })).toBeVisible();
     const after = await list.boundingBox();
     expect(Math.abs(after.y - before.y), `top at ${width}px`).toBeLessThanOrEqual(1);
     expect(Math.abs(after.height - before.height), `height at ${width}px`).toBeLessThanOrEqual(1);

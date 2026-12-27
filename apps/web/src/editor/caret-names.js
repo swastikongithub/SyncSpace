@@ -17,7 +17,8 @@ export function createCaretNames() {
     const line = caret.getBoundingClientRect();
     const sheet = editor.view.dom.getBoundingClientRect();
     const { offsetWidth: width, offsetHeight: height } = label;
-    caret.toggleAttribute('data-flip', line.left + width > sheet.right);
+    // Beside the caret, moved along as far as it must to stay between the sheet's edges.
+    label.style.left = `${Math.max(sheet.left - line.left, Math.min(-2, sheet.right - line.left - width))}px`;
     const mine = editor.isFocused ? editor.view.coordsAtPos(editor.state.selection.head) : null;
     caret.toggleAttribute('data-below', Boolean(mine) && mine.bottom > line.top - height && mine.top < line.top - 2);
   }

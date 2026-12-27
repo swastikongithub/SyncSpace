@@ -200,6 +200,26 @@ test('a collaborator’s caret is named for a moment, then keeps out of the way'
   await expect(label).toBeVisible();
   await page.mouse.move(5, 5);
   await expect(label).toBeHidden();
+
+  // Where the name would cover the line being written, it goes below its own; it never leaves the sheet.
+  await page.setViewportSize({ width: 390, height: 780 });
+  await typeAtEnd(other, ' More words, so that this paragraph takes several lines on a narrow window and ends somewhere.');
+  await expect(editor(page)).toContainText('ends somewhere.');
+  await expect(label).toBeHidden();
+  const theirs = await page.locator('.ss-caret').boundingBox();
+  await page.mouse.click(theirs.x + 1, theirs.y - 12);
+  await other.waitForTimeout(5200); // long enough away to be named again
+  await other.keyboard.type('!');
+  await expect(label).toBeVisible();
+  const box = await label.boundingBox();
+  const sheet = await editor(page).boundingBox();
+  expect(box.x).toBeGreaterThanOrEqual(sheet.x - 3);
+  expect(box.x + box.width).toBeLessThanOrEqual(sheet.x + sheet.width + 1);
+  const mine = await page.evaluate(() => {
+    const { top, bottom } = getSelection().getRangeAt(0).getBoundingClientRect();
+    return { top, bottom };
+  });
+  expect(box.y >= mine.bottom || box.y + box.height <= mine.top, 'the name is clear of the line being written').toBe(true);
   await other.context().close();
 });
 

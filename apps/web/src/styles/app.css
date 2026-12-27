@@ -447,7 +447,7 @@
   left: -2px;
   bottom: 100%;
   padding: 1px 6px 2px;
-  border-radius: 4px 4px 4px 0;
+  border-radius: 4px;
   font-family: var(--font-ui);
   font-size: 0.72rem;
   font-weight: 650;
@@ -463,15 +463,6 @@
 .ss-caret[data-below] .ss-caret__label {
   top: 100%;
   bottom: auto;
-  border-radius: 0 4px 4px 4px;
-}
-.ss-caret[data-flip] .ss-caret__label {
-  left: auto;
-  right: 0;
-  border-radius: 4px 4px 0 4px;
-}
-.ss-caret[data-flip][data-below] .ss-caret__label {
-  border-radius: 4px 0 4px 4px;
 }
 .ss-remote-selection {
   background: color-mix(in oklab, var(--ply-ink) 22%, transparent);

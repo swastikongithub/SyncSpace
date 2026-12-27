@@ -23,5 +23,15 @@ export function VersionPreview({ state }) {
   );
 
   useEffect(() => () => ydoc.destroy(), [ydoc]);
+
+  // The boxes of a task list tell how things stood then; they are not controls here.
+  useEffect(() => {
+    editor?.view.dom.querySelectorAll('input[type="checkbox"]').forEach((box) => {
+      box.tabIndex = -1;
+      box.ariaDisabled = 'true';
+      box.style.pointerEvents = 'none';
+    });
+  }, [editor]);
+
   return <EditorContent editor={editor} />;
 }

@@ -57,7 +57,7 @@ export function statusButton(page) {
 /** This device has committed every edit to local storage (the copies panel's device line). */
 export async function expectSavedOnDevice(page) {
   const copies = page.getByRole('region', { name: 'Copies of this document' });
-  await expect(copies.getByText('Saved on this device', { exact: true })).toBeVisible();
+  await expect(copies.getByText('Saved. Opens offline too', { exact: true })).toBeVisible();
 }
 
 export async function expectStatus(page, headline) {

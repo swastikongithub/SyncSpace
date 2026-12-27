@@ -115,12 +115,12 @@ Shared motion is GSAP (`src/ui/motion.js`), and every movement starts from where
 
 | What | Time | Movement |
 |---|---|---|
-| Copies slipping out of line or back (the marks and the pile) | 240 ms | The only movement nobody asked for |
+| Copies slipping out of line or back (the marks and the pile) | 240 ms | The only movement nobody asked for. A copy slips at once when it is cut off, or once an edit has waited a second; never for each keystroke. It comes back when everything is stored |
 | A menu | 140 ms in, 100 ms out | Grows from the corner nearest its button |
 | A dialog | 200 ms in, closes at once | Fades in with an 8 px rise; the shade fades with it |
 | The message at the bottom | 200 ms in, 140 ms out | Rises, and leaves the way it came |
 
-Anything opened from the keyboard, including search, appears at once. Buttons answer a press immediately, with no transition. With `prefers-reduced-motion: reduce`, copies jump to their place and the rest only fades. The sign-in and landing pages still have their own CSS and spring motion; it moves to GSAP as those pages are reworked. The wet-ink marks do not yet fade when they dry.
+Anything opened from the keyboard, menus and every dialog included, appears at once. Buttons answer a press immediately, with no transition. With `prefers-reduced-motion: reduce`, copies jump to their place and the rest only fades. The sign-in and landing pages still have their own CSS and spring motion; it moves to GSAP as those pages are reworked. The wet-ink marks do not yet fade when they dry.
 
 ## 7. Contrast verification
 

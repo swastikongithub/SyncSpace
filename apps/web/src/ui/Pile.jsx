@@ -1,3 +1,4 @@
+import { useSlipped } from '../sync/useSlipped.js';
 import { plyClass } from './Ply.jsx';
 import { useRegister } from './motion.js';
 
@@ -14,24 +15,31 @@ function Copy({ x = 0, y = 0, className }) {
   );
 }
 
+/** A collaborator's copy. It is on this pile only while they are connected. */
+function PersonCopy({ person, index }) {
+  const slipped = useSlipped(Boolean(person.unsynced), true);
+  return (
+    <Copy
+      x={slipped ? -4 - index * 2 : 0}
+      y={slipped ? 3 + index * 2 : 0}
+      className={`border-ply-ink bg-ply text-ply-ink ${plyClass(person.ply)}`}
+    />
+  );
+}
+
 /**
  * Every copy of a document, as sheets on top of each other. Copies that agree lie exactly in line
  * and look like one page; a copy holding changes the others lack slips out. Decoration for the
- * words beside it, which say the same.
+ * words beside it, which say the same. `slipped`: this device's copy is out (see useSlipped).
  */
-export function Pile({ people, reachable, unsent }) {
+export function Pile({ people, reachable, slipped }) {
   return (
     <span aria-hidden="true" className="relative block h-12 w-10 flex-none">
       <Copy className={`bg-desk-raised text-graphite ${reachable ? 'border-graphite' : 'border-dashed border-rule-strong'}`} />
       {people.slice(0, 3).map((person, index) => (
-        <Copy
-          key={person.id}
-          x={person.unsynced ? -4 - index * 2 : 0}
-          y={person.unsynced ? 3 + index * 2 : 0}
-          className={`border-ply-ink bg-ply text-ply-ink ${plyClass(person.ply)}`}
-        />
+        <PersonCopy key={person.id} person={person} index={index} />
       ))}
-      <Copy x={unsent ? 7 : 0} y={unsent ? -5 : 0} className={`bg-sheet ${unsent ? 'border-carbon text-carbon' : 'border-ink text-ink'}`} />
+      <Copy x={slipped ? 7 : 0} y={slipped ? -5 : 0} className={`bg-sheet ${slipped ? 'border-carbon text-carbon' : 'border-ink text-ink'}`} />
     </span>
   );
 }

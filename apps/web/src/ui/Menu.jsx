@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react';
 import { cloneElement, useEffect, useId, useRef, useState } from 'react';
-import { gsap, reducedMotion, TIME, useGSAP } from './motion.js';
+import { byKeyboard, gsap, reducedMotion, TIME, useGSAP } from './motion.js';
 
 /** The corner nearest the button, which the menu grows from. */
 const ORIGIN = {
@@ -27,7 +27,6 @@ function keepOnScreen(root, list, align) {
 export function Menu({ trigger, items, align = 'end', side = 'bottom', label }) {
   const [open, setOpen] = useState(false);
   const [leaving, setLeaving] = useState(false); // closed, and fading out
-  const fromKeyboard = useRef(false);
   const menuId = useId();
   const root = useRef(null);
   const list = useRef(null);
@@ -49,9 +48,8 @@ export function Menu({ trigger, items, align = 'end', side = 'bottom', label }) 
       if (!list.current) return;
       if (open) {
         keepOnScreen(root.current, list.current, align);
-        const instant = fromKeyboard.current;
         if (reducedMotion()) gsap.set(list.current, { scale: 1 });
-        gsap.to(list.current, { opacity: 1, scale: 1, duration: instant ? 0 : TIME.menu });
+        gsap.to(list.current, { opacity: 1, scale: 1, duration: byKeyboard() ? 0 : TIME.menu });
       } else {
         gsap.to(list.current, { opacity: 0, duration: TIME.leave, onComplete: () => setLeaving(false) });
       }
@@ -59,8 +57,7 @@ export function Menu({ trigger, items, align = 'end', side = 'bottom', label }) 
     { dependencies: [open] },
   );
 
-  function show(event) {
-    fromKeyboard.current = event.detail === 0; // Enter or Space on the button, not a pointer
+  function show() {
     setLeaving(true);
     setOpen(true);
   }
@@ -92,7 +89,7 @@ export function Menu({ trigger, items, align = 'end', side = 'bottom', label }) 
         'aria-haspopup': 'menu',
         'aria-expanded': open,
         'aria-controls': open ? menuId : undefined,
-        onClick: (event) => (open ? setOpen(false) : show(event)),
+        onClick: () => (open ? setOpen(false) : show()),
       })}
       {(open || leaving) && (
         <div

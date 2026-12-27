@@ -5,7 +5,7 @@ import { RegistrationMark } from './RegistrationMark.jsx';
 // than faint, so their label can still be read.
 const BASE =
   'inline-flex items-center justify-center gap-2 rounded-md font-ui leading-none select-none whitespace-nowrap ' +
-  'active:scale-[0.98] disabled:cursor-not-allowed disabled:active:scale-100 aria-disabled:cursor-progress aria-disabled:active:scale-100';
+  'active:scale-[0.97] disabled:cursor-not-allowed disabled:active:scale-100 aria-disabled:cursor-progress aria-disabled:active:scale-100';
 
 const VARIANTS = {
   primary: 'font-semibold bg-carbon text-sheet hover:bg-carbon-strong active:bg-carbon-strong disabled:bg-ink/10 disabled:text-graphite',

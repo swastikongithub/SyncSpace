@@ -13,6 +13,14 @@ export const TIME = { leave: 0.1, menu: 0.14, panel: 0.2, register: 0.24 };
 
 export const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+let lastInput = 'pointer';
+if (typeof window !== 'undefined') {
+  window.addEventListener('keydown', () => (lastInput = 'keyboard'), { capture: true, passive: true });
+  window.addEventListener('pointerdown', () => (lastInput = 'pointer'), { capture: true, passive: true });
+}
+/** True while the keyboard is what the person last used. What it opens appears at once. */
+export const byKeyboard = () => lastInput === 'keyboard';
+
 /**
  * A copy's plate or sheet: slides out of line with the others by (x, y) and back. Put the ref on
  * the element. This is the one movement that happens without anyone pressing anything.

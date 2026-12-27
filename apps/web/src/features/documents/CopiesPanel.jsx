@@ -21,12 +21,12 @@ function Replica({ name, label, detail, tone }) {
   );
 }
 
-export function CopiesPanel({ summary, state, people, diagnostics = true }) {
+export function CopiesPanel({ summary, state, people, slipped, diagnostics = true }) {
   return (
     <div className="flex flex-col gap-6">
       <section aria-labelledby="copies-heading" className="flex flex-col gap-3">
         <div className="flex items-center gap-4">
-          <Pile people={people} reachable={summary.connected} unsent={summary.pending > 0} />
+          <Pile people={people} reachable={summary.connected} slipped={slipped} />
           <h2 id="copies-heading" tabIndex={-1} className="text-lg font-bold">
             Copies of this document
           </h2>

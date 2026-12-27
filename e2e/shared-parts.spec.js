@@ -231,3 +231,68 @@ test('dialogs opened from a menu give focus back to its button, at any width', a
     }
   }
 });
+
+test('nothing moves beside the words while they are being stored; a copy that is cut off slips out', async ({ page, context }) => {
+  await register(page, person('Calm'));
+  await createWorkspace(page, 'Calm');
+  await newDocument(page);
+  await page.keyboard.type('Quiet');
+  await page.keyboard.press('Enter');
+  await expectStatus(page, 'Stored on server');
+  await page.waitForTimeout(500);
+  // Every position the mark and this device's sheet are given from here on.
+  await page.evaluate(() => {
+    const mark = document.querySelector('main button[aria-label^="Sync status"] .ss-plate');
+    const sheet = document.querySelector('#copies-heading').previousElementSibling.lastElementChild;
+    const place = () => `${mark.getAttribute('transform')} ${sheet.style.transform}`;
+    window.places = new Set([place()]);
+    const watch = () => {
+      window.places.add(place());
+      requestAnimationFrame(watch);
+    };
+    watch();
+  });
+  const places = () => page.evaluate(() => window.places.size);
+  await page.keyboard.type('Forty characters typed at a normal speed.', { delay: 60 });
+  await expectStatus(page, 'Stored on server');
+  expect(await places()).toBe(1);
+
+  await context.setOffline(true);
+  await page.keyboard.type('Out');
+  await expect.poll(places).toBeGreaterThan(3);
+  await context.setOffline(false);
+  await expectStatus(page, 'Stored on server');
+});
+
+test('a dialog opened from the keyboard is there at once; opened with the pointer it arrives', async ({ page }) => {
+  await register(page, person('Instant'));
+  await createWorkspace(page, 'Instant');
+  // The opacity of the open dialog on the first frames it exists.
+  const firstFrames = () =>
+    page.evaluate(() => {
+      window.seen = [];
+      const watch = () => {
+        const dialog = document.querySelector('dialog[open]');
+        if (dialog) window.seen.push(Number(getComputedStyle(dialog).opacity));
+        if (window.seen.length < 4) requestAnimationFrame(watch);
+      };
+      watch();
+    });
+  const seen = async () => {
+    await page.waitForFunction(() => window.seen.length === 4);
+    return page.evaluate(() => window.seen);
+  };
+  const account = page.getByRole('button', { name: /^Account:/ });
+  await account.focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('End');
+  await firstFrames();
+  await page.keyboard.press('Enter');
+  expect(await seen()).toEqual([1, 1, 1, 1]);
+  await page.keyboard.press('Escape');
+
+  await account.click();
+  await firstFrames();
+  await page.getByRole('menuitem', { name: /Sign out/ }).click();
+  expect((await seen())[0]).toBeLessThan(1);
+});

@@ -12,6 +12,7 @@ import { invalidate, setData } from '../../lib/resource.js';
 import { describeSync, transitionMessage } from '../../sync/status.js';
 import { useDocSession } from '../../sync/useDocSession.js';
 import { usePresence } from '../../sync/usePresence.js';
+import { useSlipped } from '../../sync/useSlipped.js';
 import { useAnnounce } from '../../ui/Announcer.jsx';
 import { Button } from '../../ui/Button.jsx';
 import { Dialog } from '../../ui/Dialog.jsx';
@@ -123,6 +124,9 @@ export function DocumentPage() {
   const people = usePresence(session);
   useTicker(state.connection === 'waiting');
   const summary = session ? describeSync(state, { hasStorage }) : null;
+  // The words follow every edit exactly; the mark and the pile move only when a copy is really out.
+  const slipped = useSlipped((summary?.pending ?? 0) > 0, summary?.connected ?? false);
+  const mark = summary?.mark === 'sending' && !slipped ? 'register' : summary?.mark;
 
   // Announce meaningful transitions (offline, back online, faults) for screen-reader users.
   const previous = useRef(null);
@@ -325,10 +329,10 @@ export function DocumentPage() {
                 aria-label={`Sync status: ${summary.headline}. Show copies`}
                 className="flex max-w-full items-center gap-1.5 rounded-md before:absolute before:-inset-y-1.5 before:inset-x-0 sm:h-10 sm:flex-none sm:gap-2 sm:px-2 sm:before:hidden sm:hover:bg-ink/6 sm:active:bg-ink/10"
               >
-                <RegistrationMark state={summary.mark} size={20} />
+                <RegistrationMark state={mark} size={20} />
                 <span
                   className={`truncate text-sm font-semibold max-[24rem]:text-xs ${
-                    summary.mark === 'fault' ? 'text-correction' : !summary.safe ? 'text-caution' : summary.pending > 0 ? 'text-carbon' : 'text-ink'
+                    summary.mark === 'fault' ? 'text-correction' : !summary.safe ? 'text-caution' : slipped ? 'text-carbon' : 'text-ink'
                   }`}
                 >
                   {summary.headline}
@@ -436,14 +440,14 @@ export function DocumentPage() {
 
         {wide && summary && (
           <aside className="sticky overflow-y-auto border-l border-rule p-5" style={{ top: stickyTop, height: `calc(100dvh - ${stickyTop})` }}>
-            {panel === 'history' && ready ? historyPanel(setVersion) : <CopiesPanel summary={summary} state={state} people={people} />}
+            {panel === 'history' && ready ? historyPanel(setVersion) : <CopiesPanel summary={summary} state={state} people={people} slipped={slipped} />}
           </aside>
         )}
       </div>
 
       {!wide && summary && (
         <Dialog open={panel === 'copies'} onClose={() => setPanel(null)} title="Sync status">
-          <CopiesPanel summary={summary} state={state} people={people} />
+          <CopiesPanel summary={summary} state={state} people={people} slipped={slipped} />
         </Dialog>
       )}
       {!wide && ready && (

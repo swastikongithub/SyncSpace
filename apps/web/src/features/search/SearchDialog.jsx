@@ -127,9 +127,9 @@ function SearchPanel({ onClose, workspaceId }) {
 }
 
 /** Search across every workspace you belong to; falls back to titles saved on this device offline. */
-export function SearchDialog({ open, instant, onClose, workspaceId }) {
+export function SearchDialog({ open, onClose, workspaceId }) {
   return (
-    <Dialog open={open} onClose={onClose} title="Search documents" size="lg" placement="top" instant={instant}>
+    <Dialog open={open} onClose={onClose} title="Search documents" size="lg" placement="top">
       <SearchPanel onClose={onClose} workspaceId={workspaceId} />
     </Dialog>
   );

@@ -1,15 +1,15 @@
 import { useEffect, useId, useRef } from 'react';
 import { X } from 'lucide-react';
-import { gsap, reducedMotion, TIME } from './motion.js';
+import { byKeyboard, gsap, reducedMotion, TIME } from './motion.js';
 
 /**
  * Modal dialog on the native <dialog> element: focus trapping, Escape and the inert background
  * come from the browser. It opens on the control marked `data-autofocus`, if there is one, and
  * gives focus back to whatever opened it. It closes at once, so nobody waits to carry on writing.
- * `instant` skips the opening movement (for dialogs opened with a shortcut); `placement="top"`
- * keeps the top edge still while the contents grow.
+ * Opened from the keyboard, it appears at once too. `placement="top"` keeps the top edge still while
+ * the contents grow.
  */
-export function Dialog({ open, onClose, title, description, children, size = 'md', placement = 'center', instant = false, dismissible = true }) {
+export function Dialog({ open, onClose, title, description, children, size = 'md', placement = 'center', dismissible = true }) {
   const ref = useRef(null);
   const titleId = useId();
   const descriptionId = useId();
@@ -23,7 +23,7 @@ export function Dialog({ open, onClose, title, description, children, size = 'md
       dialog.showModal();
       // React's autoFocus runs before the dialog is shown, when nothing in it can take focus.
       dialog.querySelector('[data-autofocus]')?.focus();
-      if (instant) return undefined;
+      if (byKeyboard()) return undefined;
       const entrance = gsap.fromTo(
         dialog,
         { opacity: 0, y: reducedMotion() ? 0 : 8, '--scrim': 0 },
@@ -36,7 +36,7 @@ export function Dialog({ open, onClose, title, description, children, size = 'md
       opener.current?.focus?.();
     }
     return undefined;
-  }, [open, instant]);
+  }, [open]);
 
   useEffect(() => () => opener.current?.focus?.(), []);
 

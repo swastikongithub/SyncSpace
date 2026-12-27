@@ -86,6 +86,16 @@ Reviews of the built interface, from screenshots captured with Playwright (deskt
 | 11 | Low contrast: search placeholder 3.2:1, initials 4.3:1 | Moderate | Both use darker ink |
 | 12 | A dozen text sizes, nine corner sizes, soft shadows under everything | Minor | One scale, three corners, two depths |
 
+### Motion review (the same day)
+
+Verdict: blocked, then fixed.
+
+| Finding | Change |
+|---|---|
+| The mark and the pile moved on every keystroke while online (about 340 frames for 41 characters) | A copy slips only when cut off, or when an edit has waited a second; an end-to-end test asserts that typing moves nothing |
+| Dialogs opened from the keyboard still faded in, except search | Everything opened from the keyboard appears at once |
+| Buttons gave way too little to notice when pressed | Scale 0.97 instead of 0.98 |
+
 ### Left for later stages
 
 - The documents list and members page jump while loading (layout shift 0.22 and 0.09 on a phone), and text reflows when the fonts arrive.

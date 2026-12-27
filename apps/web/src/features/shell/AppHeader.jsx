@@ -83,13 +83,13 @@ function AccountMenu() {
 }
 
 export function AppHeader({ workspace, inDocument }) {
-  const [searching, setSearching] = useState(null); // null | 'pointer' | 'shortcut'
+  const [searching, setSearching] = useState(false);
 
   useEffect(() => {
     const onKey = (event) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
-        setSearching('shortcut');
+        setSearching(true);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -108,7 +108,7 @@ export function AppHeader({ workspace, inDocument }) {
         <Button
           variant="tool"
           size="tool"
-          onClick={(event) => setSearching(event.detail === 0 ? 'shortcut' : 'pointer')}
+          onClick={() => setSearching(true)}
           aria-label="Search"
           aria-keyshortcuts={isMac ? 'Meta+K' : 'Control+K'}
           className="flex-none"
@@ -122,7 +122,7 @@ export function AppHeader({ workspace, inDocument }) {
         </div>
         <AccountMenu />
       </div>
-      <SearchDialog open={searching !== null} instant={searching === 'shortcut'} onClose={() => setSearching(null)} workspaceId={workspace?.id} />
+      <SearchDialog open={searching} onClose={() => setSearching(false)} workspaceId={workspace?.id} />
     </header>
   );
 }

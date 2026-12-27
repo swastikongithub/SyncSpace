@@ -297,20 +297,18 @@
   bottom: 1rem;
 }
 
-/* The still drawing: pages sized to the stage, set like the 3D ones (text-layout.js, over a
-   sheet 1219 of its units wide). --w is one sheet's width. */
+/* The still drawing: pages set like the 3D ones (text-layout.js, over a sheet 1219 of its units
+   wide) and placed like them (StagePoster.jsx). --w is one sheet's width. */
 .ss-poster {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  container-type: size;
-  perspective: 90rem;
 }
 .ss-poster-table {
-  --w: min(80cqw, 62cqh);
+  --w: 0px;
   position: absolute;
   left: calc(50% - var(--w) / 2);
-  top: calc(50% - var(--w) * 0.69);
+  top: calc(50% - var(--w) * 0.707);
   width: var(--w);
   height: calc(var(--w) * 1.414);
 }
@@ -354,19 +352,13 @@
 .ss-poster-tab {
   position: absolute;
   bottom: 100%;
-  height: calc(var(--w) * 0.066);
+  height: calc(var(--w) * 0.083);
   border-radius: 4px 4px 0 0;
   font-family: var(--font-ui);
   font-size: calc(var(--w) * 0.0295);
   font-weight: 650;
-  line-height: calc(var(--w) * 0.066);
+  line-height: calc(var(--w) * 0.083);
   text-align: center;
-}
-@media (max-width: 63.99rem) {
-  .ss-poster-table {
-    --w: min(90cqw, 118cqh);
-    top: calc(var(--w) * 0.1);
-  }
 }
 
 /* ---- The app --------------------------------------------------------------------------- */

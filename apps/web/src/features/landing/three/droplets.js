@@ -35,7 +35,7 @@ import { PAPER, SHEET_SPECS, TIMING } from '../sheet-specs.js';
 const MAX_SOURCE_ROWS = 6;
 
 /** Seconds from the start of a flow. Landings use the choreography's TIMING, so rows print as droplets land. */
-export const FLOW = { ...TIMING, launchSpread: 0.45, returnStart: 0.55, end: TIMING.toCopies + 0.3 };
+export const FLOW = { ...TIMING, launchSpread: 0.45, onwardSpread: 0.35, returnStart: 0.55, end: TIMING.toCopies + 0.3 };
 
 export function createDroplets(count) {
   const position = instancedArray(count, 'vec3');
@@ -56,7 +56,8 @@ export function createDroplets(count) {
     returnRowCount: uniform(0, 'int'),
     wetInk: uniform(new Color(SHEET_SPECS.you.wet)), // the reconnecting copy's words
     serverInk: uniform(new Color(SHEET_SPECS.ana.wet)), // the words coming back to it
-    size: uniform(0.0064),
+    size: uniform(0.005),
+    share: uniform(1), // of the droplets, for the amount of writing there is to carry
   };
 
   const seed = (n) => hash(instanceIndex.add(n * 7919));
@@ -91,6 +92,7 @@ export function createDroplets(count) {
 
     // Phase: 0 waiting, 1 to the server, 2 to a copy, 3 back to the source (returning flow), 4 done.
     const start = select(returning, delay.mul(0.5).add(FLOW.returnStart), delay);
+    const onward = seed(3).mul(FLOW.onwardSpread).add(FLOW.toServer);
     const target = vec3(0).toVar();
     const ink = vec3(u.wetInk).toVar();
     const from = float(0).toVar();
@@ -119,10 +121,13 @@ export function createDroplets(count) {
         from.assign(start);
         until.assign(FLOW.toServer);
       })
+      .ElseIf(t.lessThan(onward), () => {
+        current.assign(0);
+      })
       .ElseIf(t.lessThan(FLOW.toCopies), () => {
         current.assign(2);
         target.assign(atCopy);
-        from.assign(FLOW.toServer + 0.05);
+        from.assign(onward);
         until.assign(FLOW.toCopies);
       })
       .Else(() => {
@@ -154,11 +159,14 @@ export function createDroplets(count) {
         sin(p.x.mul(11).add(p.y.mul(19)).add(t.mul(2.7))),
       ).mul(float(1).sub(progress).mul(1.5));
       const pull = aim.sub(p).mul(mix(float(9), float(60), progress));
-      v.assign(v.add(pull.add(swirl).mul(dt)).mul(float(1).sub(dt.mul(4.5))));
+      // Held back more as the pull grows, so nothing flies past where it is going.
+      v.assign(v.add(pull.add(swirl).mul(dt)).mul(float(1).sub(dt.mul(mix(float(5), float(13), progress)))));
       p.addAssign(v.mul(dt));
       // Land on time whatever the simulation did: the rows print at these moments.
       p.assign(mix(p, target, smoothstep(0.82, 1, progress)));
-      const alpha = smoothstep(0, 0.08, progress).mul(float(1).sub(smoothstep(0.93, 1, progress))).mul(0.85);
+      // Each droplet sinks in where it lands, so they never pile up into a blot.
+      const sinking = smoothstep(0.008, 0.07, p.distance(target));
+      const alpha = smoothstep(0, 0.08, progress).mul(float(1).sub(smoothstep(0.93, 1, progress))).mul(sinking).mul(select(seed(13).lessThan(u.share), float(0.6), float(0)));
       c.assign(vec4(ink, alpha));
     }).Else(() => {
       c.assign(vec4(ink, 0));
@@ -177,7 +185,7 @@ export function createDroplets(count) {
   const sprite = new Sprite(material);
   sprite.count = count;
   sprite.frustumCulled = false;
-  sprite.renderOrder = 3;
+  sprite.renderOrder = 100; // over every sheet: ink travels above the pages
   sprite.visible = false;
 
   return {
@@ -190,6 +198,7 @@ export function createDroplets(count) {
       const list = target === 'return' ? u.returnRows : u.sourceRows;
       rows.slice(0, MAX_SOURCE_ROWS).forEach((row, index) => list.array[index].set(...row));
       (target === 'return' ? u.returnRowCount : u.sourceRowCount).value = Math.min(rows.length, MAX_SOURCE_ROWS);
+      if (target === 'source') u.share.value = Math.min(1, rows.reduce((sum, [, , length]) => sum + length, 0) / 1.6);
     },
     dispose() {
       material.dispose();

@@ -40,6 +40,9 @@ export function pose(id, { slipped, lifted, narrow, aside }) {
   return aside ? { ...IN_LINE, x: 0.24 } : IN_LINE;
 }
 
+/** How a sheet and the view of it move: as one, so a sheet never leaves the picture on its way. */
+export const MOVE = { aside: { duration: 0.75, ease: 'power3.out' }, back: { duration: 0.5, ease: 'power3.out' } };
+
 /**
  * Seconds from a reconnection to each thing it causes. As in the app (server/src/collab/room.js),
  * the server passes the words on at once and stores them next; only then do they stop being unsent.

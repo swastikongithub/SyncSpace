@@ -176,7 +176,7 @@ export function StageFrame({ store, label, children }) {
   return (
     <figure ref={frameRef} className="ss-stage" data-renderer={rendererName} aria-label={label}>
       <div className={`ss-stage-poster ${covered ? 'is-covered' : ''}`}>
-        <StagePoster store={store} narrow={narrow} />
+        <StagePoster store={store} narrow={narrow} covered={covered} />
       </div>
       {tier === '3d' && mounted && (
         <div ref={canvasRef} className="ss-stage-canvas" aria-hidden="true">

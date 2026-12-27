@@ -3,10 +3,10 @@
 // GSAP moves everything, from wherever it is, and asks for a frame whenever something has moved.
 import gsap from 'gsap';
 import { Plane, Raycaster, Vector2, Vector3 } from 'three/webgpu';
-import { pose, SHEET_IDS, SHEET_SPECS, TIMING, VERSION_IDS } from '../sheet-specs.js';
+import { aim, viewFor } from '../camera.js';
+import { MOVE, pose, SHEET_IDS, SHEET_SPECS, TIMING, VERSION_IDS } from '../sheet-specs.js';
 import { blankPage } from '../stage-store.js';
 import { caretAt, rangeRects } from '../text-layout.js';
-import { aim, viewFor } from './camera.js';
 import { createDroplets, FLOW } from './droplets.js';
 import { fontsReady, layout, measure, toSheet, toSheetSize } from './page-texture.js';
 import { createTableScene } from './sheets.js';
@@ -20,8 +20,13 @@ function dropletCount(renderer, narrow) {
 /** Earlier versions slide out from under the pile as smaller proofs, the older one at the top. */
 const PROOF = (index) => ({ x: -0.72, z: -0.4 + index * 0.92, turn: [-2, 1.2][index], lift: 0 });
 
-const now = () => performance.now() / 1000;
 const clamp = gsap.utils.clamp;
+const turnFor = (x) => clamp(-7, 7, x * 9);
+
+/** A sheet let go: a spring half a second long with a little bounce, which starts at the hand's speed. */
+const SPRING = { settled: 0.7, decay: 10, swing: 7.54, fastest: 4 };
+const sprung = (t, offset, speed) =>
+  Math.exp(-SPRING.decay * t) * (offset * Math.cos(SPRING.swing * t) + ((speed + SPRING.decay * offset) / SPRING.swing) * Math.sin(SPRING.swing * t));
 
 export class LightTableEngine {
   constructor(renderer, { narrow }) {
@@ -40,9 +45,10 @@ export class LightTableEngine {
     };
     this.view = {};
     this.lean = { px: 0, py: 0 };
+    this.leaning = ['px', 'py'].map((axis) => gsap.quickTo(this.lean, axis, { duration: 0.6, ease: 'power2.out', overwrite: false, onUpdate: this.requestFrame }));
     this.drawn = {}; // sheet id -> { print, layout, text }: what its texture holds
     this.state = null;
-    this.flow = null; // a reconnection being shown: { id, start, source, to, timeline }
+    this.flow = null; // a reconnection being shown: { id, source, to, timeline }
     this.drag = null;
     this.raycaster = new Raycaster();
     this.ndc = new Vector2();
@@ -134,19 +140,20 @@ export class LightTableEngine {
     if (this.flow && state.flow?.id !== this.flow.id) this.endFlow();
     if (state.flow && !this.flow && this.motion) this.startFlow(state.flow, state);
 
+    const view = viewFor(state, this.narrow);
+    const move = SHEET_IDS.some((id) => state.pages[id].slipped) || state.lifted ? MOVE.aside : MOVE.back;
     for (const id of SHEET_IDS) {
       if (this.flow?.source === id || (this.drag && id === 'you')) continue;
-      this.settle(id, this.target(id), { duration: 0.75, ease: 'power3.out' });
+      this.settle(id, this.target(id), move);
     }
     VERSION_IDS.forEach((id, index) => {
       const out = index < state.versions.length;
       const to = { ...PROOF(index), x: out ? PROOF(index).x : -0.2, visible: out ? 1 : 0 };
-      this.settle(id, to, { duration: 0.7, delay: out ? index * 0.07 : 0, ease: 'power3.out' });
+      this.settle(id, to, { duration: out ? 0.7 : 0.35, delay: out ? index * 0.07 : 0, ease: 'power3.out' });
     });
-    const view = viewFor(state, this.narrow);
     if (view !== this.viewing) {
       this.viewing = view;
-      this.move(this.view, view, { duration: 1.1, ease: 'power2.inOut' });
+      this.move(this.view, view, move);
     }
     this.requestFrame();
   }
@@ -191,7 +198,7 @@ export class LightTableEngine {
       // Stored: the server's tab is clear again, and your words are no longer waiting.
       .to([ink('key').carrying, ink(source).wetness], { value: 0, duration: 0.4 }, TIMING.stored)
       .to(this.poses[source], { x: 0, z: 0, turn: 0, lift: 0, duration: 0.8, ease: 'power3.inOut' }, TIMING.backInLine);
-    this.flow = { id, source, to, start: now(), timeline };
+    this.flow = { id, source, to, timeline };
   }
 
   endFlow() {
@@ -224,45 +231,80 @@ export class LightTableEngine {
     if (!this.overYourCopy(camera, x, y) || !this.raycaster.ray.intersectPlane(this.glass, this.hit)) return false;
     const { you } = this.poses;
     gsap.killTweensOf(you);
-    this.drag = { x: this.hit.x - you.x, z: this.hit.z - you.z };
+    this.drag = { x: this.hit.x - you.x, z: this.hit.z - you.z, turn: you.turn - turnFor(you.x), at: [x, y], speed: { x: 0, z: 0 } };
     this.print(this.state); // the copies beneath are about to show
     gsap.to(you, { lift: 0.14, duration: 0.2, onUpdate: this.requestFrame });
     return true;
   }
 
-  /** The copy is the pointer while held; past the edge of the table it follows more and more slowly. */
-  moveDrag(camera, x, y) {
-    if (!this.drag) return;
-    this.aimRay(camera, x, y);
+  moveDrag(x, y) {
+    if (this.drag) this.drag.at = [x, y];
+  }
+
+  /**
+   * The copy is the pointer while held, wherever the camera has moved to; past the edge of the
+   * table it follows more and more slowly.
+   */
+  holdUnderPointer(camera, delta) {
+    camera.updateMatrixWorld();
+    this.aimRay(camera, ...this.drag.at);
     if (!this.raycaster.ray.intersectPlane(this.glass, this.hit)) return;
     const held = (value, limit) => (Math.abs(value) <= limit ? value : Math.sign(value) * (limit + (Math.abs(value) - limit) * 0.2));
     const { you } = this.poses;
-    you.x = held(this.hit.x - this.drag.x, 0.6);
-    you.z = held(this.hit.z - this.drag.z, 0.3);
-    you.turn = clamp(-7, 7, you.x * 9);
+    const to = { x: held(this.hit.x - this.drag.x, 0.6), z: held(this.hit.z - this.drag.z, 0.3) };
+    for (const axis of ['x', 'z']) {
+      const speed = clamp(-SPRING.fastest, SPRING.fastest, (to[axis] - you[axis]) / Math.max(delta, 1 / 120));
+      this.drag.speed[axis] += (speed - this.drag.speed[axis]) * 0.5;
+      you[axis] = to[axis];
+    }
+    you.turn = turnFor(you.x) + this.drag.turn;
   }
 
-  /** Let go, it goes back to wherever the story has it. */
+  /** Let go, it goes back to wherever the story has it, at the speed it left the hand. */
   endDrag() {
     if (!this.drag) return;
+    const { speed } = this.drag;
     this.drag = null;
-    this.poses.you.bound = null;
-    // It was held, so it lands with a little give; put back by a button, it doesn't.
-    this.settle('you', this.target('you'), { duration: 0.55, ease: 'back.out(1.3)' });
+    const { you } = this.poses;
+    const to = this.target('you');
+    if (!this.motion) {
+      this.settle('you', to);
+      return;
+    }
+    const from = { ...you };
+    you.bound = JSON.stringify(to);
+    you.released = 0;
+    gsap.to(you, {
+      released: SPRING.settled,
+      duration: SPRING.settled,
+      ease: 'none',
+      overwrite: true,
+      onUpdate: () => {
+        for (const key of Object.keys(to)) you[key] = to[key] + sprung(you.released, from[key] - to[key], speed[key] ?? 0);
+        you.lift = Math.max(0, you.lift);
+        this.requestFrame();
+      },
+      onComplete: () => Object.assign(you, to),
+    });
   }
 
   setPointer(x, y) {
-    this.move(this.lean, { px: x, py: y }, { duration: 0.6, ease: 'power2.out' });
+    [x, y].forEach((value, axis) => {
+      const tween = this.leaning[axis](value);
+      if (!this.motion) tween.progress(1);
+    });
   }
 
   // ---- Frames ----------------------------------------------------------------------------
 
   /** Draws the state as it is now. Returns true while droplets need another frame. */
   frame(camera, size, delta) {
-    for (const [id, sheet] of Object.entries(this.table.sheets)) sheet.place(this.poses[id]);
     aim(camera, size, { ...this.view, ...this.lean });
+    if (this.drag) this.holdUnderPointer(camera, delta);
+    for (const [id, sheet] of Object.entries(this.table.sheets)) sheet.place(this.poses[id]);
 
-    const elapsed = this.flow ? now() - this.flow.start : Infinity;
+    // The droplets keep the timeline's time, so words still land with their ink after a stall.
+    const elapsed = this.flow ? this.flow.timeline.time() : Infinity;
     const flowing = elapsed <= FLOW.end;
     // The droplets run once, unseen, in the first frame: preparing their shaders takes long enough
     // to be noticed if it is left until the ink has to travel.

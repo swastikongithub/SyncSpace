@@ -6,6 +6,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo } from 'react';
 import { PCFShadowMap, WebGPURenderer } from 'three/webgpu';
 import { currentTheme, onThemeChange } from '../../../app/theme.js';
+import { FOV } from '../camera.js';
 import { LightTableEngine } from './engine.js';
 
 function readColours() {
@@ -64,7 +65,7 @@ function TableScene({ store, activeRef, motionRef, onFrame, narrow }) {
     const allowed = (event) => event.pointerType !== 'touch' && fine.matches && motionRef.current;
 
     const down = (event) => {
-      if (!allowed(event) || store.get().chapter !== 'hero') return;
+      if (!allowed(event) || dragging !== null || event.button !== 0 || store.get().chapter !== 'hero') return;
       if (!engine.startDrag(camera, ...position(event))) return;
       dragging = event.pointerId;
       element.setPointerCapture(event.pointerId);
@@ -74,7 +75,7 @@ function TableScene({ store, activeRef, motionRef, onFrame, narrow }) {
     const move = (event) => {
       if (!allowed(event)) return;
       const [x, y] = position(event);
-      if (dragging === event.pointerId) engine.moveDrag(camera, x, y);
+      if (dragging === event.pointerId) engine.moveDrag(x, y);
       else if (store.get().chapter === 'hero') element.style.cursor = engine.overYourCopy(camera, x, y) ? 'grab' : '';
       engine.setPointer(x, -y);
       invalidate();
@@ -136,7 +137,7 @@ export default function LightTable({ store, forceWebGL, activeRef, motionRef, on
       // keeps R3F from selecting PCFSoftShadowMap, which the WebGPU renderer no longer has.
       shadows={{ enabled: false, type: PCFShadowMap }}
       dpr={[1, maxDpr]}
-      camera={{ fov: 30, near: 0.05, far: 40, position: [0, 3, 2.4] }}
+      camera={{ fov: FOV, near: 0.05, far: 40, position: [0, 3, 2.4] }}
       gl={async (props) => {
         // R3F suggests high-performance; WebGPU ignores the hint on Windows and warns, so leave it unset.
         const renderer = new WebGPURenderer({ ...props, antialias: true, alpha: true, forceWebGL, powerPreference: undefined });

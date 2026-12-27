@@ -4,7 +4,7 @@
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { createReplicaNetwork } from '../../lib/replica-network.js';
-import { reducedMotion } from '../../ui/motion.js';
+import { reducedMotion, TIME } from '../../ui/motion.js';
 import { readPages, takeStock } from './pages.js';
 import { OPENING_TEXT, SHEET_IDS, SHEET_SPECS, TIMING, VERSION_SPECS } from './sheet-specs.js';
 import { createStoryPlayer, storyTextAfter } from './story.js';
@@ -106,7 +106,7 @@ export function startTableStory(store) {
   triggers.push(ScrollTrigger.create({ trigger: opening, start: 'bottom 64px', onEnter: () => past(true), onLeaveBack: () => past(false) }));
   const phones = gsap.matchMedia();
   phones.add('(max-width: 30rem)', () => {
-    const show = (visible) => gsap.to('.ss-landing-cta', { autoAlpha: visible ? 1 : 0, duration: reducedMotion() ? 0 : 0.2 });
+    const show = (visible) => gsap.to('.ss-landing-cta', { autoAlpha: visible ? 1 : 0, duration: visible ? TIME.panel : TIME.leave });
     ScrollTrigger.create({ trigger: opening, start: 'bottom 64px', onEnter: () => show(true), onLeaveBack: () => show(false) });
   });
 

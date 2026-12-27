@@ -6,7 +6,7 @@ import { currentTheme, onThemeChange } from '../../app/theme.js';
 import { Button } from '../../ui/Button.jsx';
 import { gsap, reducedMotion, useGSAP } from '../../ui/motion.js';
 import { DeviceDrawing } from './DeviceDrawing.jsx';
-import { describe } from './device-scene.js';
+import { describe, WIDEST_ACTION } from './device-scene.js';
 import { DeviceView } from './device-view.js';
 import { initialTier } from './tier.js';
 
@@ -183,7 +183,9 @@ function Stage({ narrow }) {
     <div className="ss-devices">
       <div className="ss-device-controls">
         <Button ref={main} variant="outline" onClick={() => setOnline(!state.online)}>
-          {action}
+          <span className="ss-device-action" data-widest={WIDEST_ACTION}>
+            {action}
+          </span>
         </Button>
         {state.line === 'stored' && (
           <Button variant="quiet" onClick={again}>

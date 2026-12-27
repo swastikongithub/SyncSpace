@@ -108,10 +108,14 @@ test('the button stays where it is when pressed', async ({ page }) => {
   await open(page, '/?stage=poster');
   const button = page.locator('.ss-device-controls button').first();
   await button.scrollIntoViewIfNeeded();
-  const place = await button.boundingBox();
-  for (let press = 0; press < 3; press += 1) {
-    await button.click();
-    expect(await button.boundingBox()).toEqual(place);
+  // Other systems draw the letters a little wider or narrower.
+  for (const spacing of ['0', '0.5px', '-0.3px']) {
+    await button.evaluate((element, wide) => (element.style.letterSpacing = wide), spacing);
+    const place = await button.boundingBox();
+    for (let press = 0; press < 3; press += 1) {
+      await button.click();
+      expect(await button.boundingBox()).toEqual(place);
+    }
   }
 });
 

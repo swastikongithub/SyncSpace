@@ -162,6 +162,10 @@ export const OPENING = {
   carrying: 0, // the server's tab, while it holds words it has not stored yet
 };
 
+const [RECONNECT, CUT_OFF] = ['Reconnect the phone', 'Take the phone offline'];
+/** The longer of the button's two labels, which it always keeps room for. */
+export const WIDEST_ACTION = CUT_OFF;
+
 /**
  * What the phone's button does next, and what to say about where things stand.
  * @param {{ online: boolean, line: 'phone' | 'server' | 'stored' }} state  line: how far the phone
@@ -171,12 +175,12 @@ export const OPENING = {
 export function describe({ online, line }) {
   if (online) {
     const status = line === 'stored' ? 'The phone is online. The server and the laptop have the line too.' : 'The phone is online. The line is on its way to the server and the laptop.';
-    return { action: 'Take the phone offline', status };
+    return { action: CUT_OFF, status };
   }
   const status = {
     phone: 'The phone is offline. Its new line is only on the phone.',
     server: 'The phone is offline. The server has the line, but has not confirmed it.',
     stored: 'The phone is offline. Nothing on it is waiting to be sent.',
   }[line];
-  return { action: 'Reconnect the phone', status };
+  return { action: RECONNECT, status };
 }

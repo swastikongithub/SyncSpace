@@ -522,8 +522,12 @@
   align-items: center;
   gap: 0.5rem;
 }
-.ss-device-controls > :first-child {
-  min-width: 12.5rem;
+.ss-device-action::after {
+  content: attr(data-widest);
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
 }
 .ss-device-controls p {
   flex: 1 0 100%;

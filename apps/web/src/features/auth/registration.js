@@ -1,84 +1,100 @@
-// The sign-in pages' light table: two copies of one page, this device's (violet ink on paper)
-// and the server's (grey ink on clear film). Signed out, this device's copy lies out of register
-// and the two dot screens beat as moiré. Filling in the form draws it partway in; signing in
-// snaps it into register and its wet ink dries. Creating an account prints the copy as you go.
-// State, poses, springs and layout live here (pure, tested); drawing is in registration-gl.js.
+// What the sign-in pages know, apart from how they look: how far the form has come, where this
+// device's copy lies on the lit table, the words for each state, and what to say when an attempt
+// fails. Pure and tested; the drawing is in LitTable.jsx, the form in AuthPages.jsx.
+import { LIMITS } from '@syncspace/shared/limits';
+import { ApiError, NetworkError } from '../../lib/api.js';
 
-/** How far out of register this device's copy rests, at a sheet half-width of 180 px. */
-export const OUT = Object.freeze({ x: 26, y: -18, angle: -0.062 });
-/** Where it starts on first paint, so it arrives rather than appears. */
-export const ENTRANCE = Object.freeze({ x: 150, y: -96, angle: -0.2 });
+/** How long to wait for an answer before saying there is none. A late answer still counts. */
+export const ANSWER_MS = 10_000;
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const looksLikeEmail = (value) => EMAIL.test(value.trim());
 
-const clamp01 = (value) => Math.min(1, Math.max(0, Number.isFinite(value) ? value : 0));
-
-/** How complete the sign-in form looks, 0 to 1. Only a hint for the illustration. */
-export function signInProgress({ email, password }) {
-  const emailPart = looksLikeEmail(email) ? 0.5 : email.trim() ? 0.2 : 0;
-  return emailPart + 0.5 * clamp01(password.length / 8);
+/**
+ * How complete the form is, 0 to 1, in one step per field: the copy and the light move when a
+ * field is done, not for every letter.
+ */
+export function formProgress(mode, { name = '', email = '', password = '' }) {
+  const done = mode === 'register'
+    ? [name.trim(), looksLikeEmail(email), password.length >= LIMITS.passwordMin]
+    : [looksLikeEmail(email), password];
+  return done.filter(Boolean).length / done.length;
 }
 
-/** How complete the registration form looks, 0 to 1. */
-export function registerProgress({ name, email, password }, passwordMin) {
-  const namePart = name.trim() ? 1 : 0;
-  const emailPart = looksLikeEmail(email) ? 1 : email.trim() ? 0.4 : 0;
-  return (namePart + emailPart + clamp01(password.length / passwordMin)) / 3;
-}
+/** Where this device's copy rests when nobody is signed in: % of its own size, and degrees, off the server's. */
+export const OUT = Object.freeze({ xPercent: -5.3, yPercent: 4.8, rotation: -4.5 });
 
 /**
- * The pose this device's copy settles into.
- * @param {{ mode: 'signin' | 'register', phase: 'idle' | 'busy' | 'success' | 'error', progress: number }} state
- * @returns {{ x: number, y: number, angle: number, wet: number, printed: number, lift: number }}
- *   x, y in px at the reference sheet size; angle in radians; wet 1 = wet ink, 0 = dry;
- *   printed = the share of the page's lines printed; lift = how far it is raised off the film.
+ * Where this device's copy lies. It comes at most half way in while the form is filled, further
+ * while the request is out, and into line only when the server has said yes.
+ * @param {{ phase: 'idle' | 'busy' | 'success' | 'error', progress: number }} state
  */
-export function restingPose({ mode, phase, progress }) {
-  if (phase === 'success') return { x: 0, y: 0, angle: 0, wet: 0, printed: 1, lift: 0 };
-  const p = clamp01(progress);
-  const away = 1 - (phase === 'busy' ? 0.78 : 0.5 * p);
-  return {
-    x: OUT.x * away,
-    y: OUT.y * away,
-    angle: OUT.angle * away,
-    wet: 1,
-    printed: mode === 'register' ? (phase === 'busy' ? 1 : 0.1 + 0.9 * p) : 1,
-    lift: away,
-  };
+export function restingPose({ phase, progress }) {
+  const away = phase === 'success' ? 0 : phase === 'busy' ? 0.22 : 1 - 0.5 * progress;
+  return { xPercent: OUT.xPercent * away, yPercent: OUT.yPercent * away, rotation: OUT.rotation * away };
 }
 
-/** Words for the table's state, shown beside the registration mark. */
-export function describeTable({ mode, phase }) {
+/** The table's state in words, shown beside the registration mark. */
+export function describeTable({ mode, phase, title }) {
+  // An invitation that can't be used says so itself; the table then has no title and nothing to add.
+  if (mode === 'invite') return phase === 'busy' ? 'Joining…' : phase === 'success' ? 'You’ve joined' : title ? 'You haven’t joined yet' : null;
   if (phase === 'busy') return mode === 'register' ? 'Creating your account…' : 'Signing in…';
   if (phase === 'success') return 'In step with the server';
   return mode === 'register' ? 'No account on this device yet' : 'Not signed in on this device';
 }
 
-/**
- * Where the server's film lies on a table of the given size (CSS px). This device's copy is the
- * same size and lies on top of it, offset by its pose.
- * @returns {{ cx: number, cy: number, hw: number, hh: number, scale: number }}
- */
-export function sheetLayout({ width, height, reserveBottom = 0, compact = false }) {
-  const aspect = 1.32;
-  if (compact) {
-    // A short band on phones: a close crop of the sheets, cut off by the band's lower edge.
-    const hw = Math.max(60, Math.min(width * 0.34, 168));
-    const hh = hw * aspect;
-    return { cx: width * 0.5, cy: 26 + hh, hw, hh, scale: hw / 180 };
-  }
-  const top = 36;
-  const available = Math.max(120, height - reserveBottom - top - 28);
-  const hh = Math.max(60, Math.min(available * 0.5, width * 0.33 * aspect, 320));
-  const hw = hh / aspect;
-  return { cx: width * 0.54, cy: top + available * 0.5, hw, hh, scale: hw / 180 };
+/** What can be seen to be wrong before asking the server, in the server's own words. */
+export function checkForm(mode, { name, email, password }) {
+  const fields = {};
+  if (mode === 'register' && !name.trim()) fields.name = 'Enter your name.';
+  if (!looksLikeEmail(email)) fields.email = 'Enter a valid email address.';
+  if (mode === 'register' && password.length < LIMITS.passwordMin) fields.password = `Use at least ${LIMITS.passwordMin} characters.`;
+  if (mode === 'signin' && !password) fields.password = 'Enter your password.';
+  return Object.keys(fields).length ? fields : null;
 }
 
-/** A small store shared by the auth layout (which draws) and the form pages (which act). */
+/** After this failure, an account may or may not have been created. */
+export const leavesDoubt = (error) => !(error instanceof ApiError) || error.status >= 500;
+
+const RETRY = 'Try again with the same details: if it was, you’ll be signed in.';
+
+/** @returns {{ fields?: Record<string, string>, message?: string, taken?: boolean }} */
+export function describeFailure(mode, error) {
+  if (error instanceof ApiError && error.code === 'validation_failed') {
+    const fields = Object.fromEntries(Object.entries(error.details?.fieldErrors ?? {}).map(([field, messages]) => [field, messages[0]]));
+    return Object.keys(fields).length ? { fields } : { message: error.message };
+  }
+  if (error instanceof ApiError && error.code === 'email_taken') return { message: 'An account with this email already exists.', taken: true };
+  if (mode === 'register' && leavesDoubt(error)) {
+    const cause = error instanceof ApiError ? 'Something went wrong on the server' : 'The connection to SyncSpace failed';
+    return { message: `${cause}, so we don’t know whether your account was created. ${RETRY}` };
+  }
+  if (error instanceof ApiError && error.status < 500) return { message: error.message };
+  if (error instanceof NetworkError) return { message: 'SyncSpace could not be reached. Check your connection and try again.' };
+  return { message: 'Something went wrong on the server. Try again.' };
+}
+
+/** When ANSWER_MS has passed. The request is still out, and its answer is still welcome. */
+export const describeSilence = (mode) =>
+  mode === 'register'
+    ? `SyncSpace hasn’t answered, so we don’t know yet whether your account was created. ${RETRY}`
+    : 'SyncSpace hasn’t answered yet. If it still does, you’ll be signed in. You can also try again now.';
+
+/** Only a path on this site: never another site's address, however it is written. */
+export function safeNext(value) {
+  if (!value?.startsWith('/')) return '/';
+  try {
+    const url = new URL(value, 'https://syncspace.invalid');
+    return url.origin === 'https://syncspace.invalid' ? `${url.pathname}${url.search}${url.hash}` : '/';
+  } catch {
+    return '/';
+  }
+}
+
+/** A small store shared by the page (which acts) and the table (which shows it). */
 export function createAuthStage(initial = {}) {
-  let state = { mode: 'signin', phase: 'idle', progress: 0, jolts: 0, ...initial };
+  let state = { mode: 'signin', phase: 'idle', progress: 0, jolts: 0, name: '', title: null, from: null, ...initial };
   const listeners = new Set();
   return {
     get: () => state,
@@ -88,41 +104,13 @@ export function createAuthStage(initial = {}) {
       state = next;
       listeners.forEach((listener) => listener());
     },
-    /** A failed attempt: the copy jumps back out of register. */
+    /** A failed attempt: the copy slips back out. */
     jolt() {
-      state = { ...state, phase: 'error', jolts: state.jolts + 1 };
-      listeners.forEach((listener) => listener());
+      this.set({ phase: 'error', jolts: state.jolts + 1 });
     },
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
   };
-}
-
-/* ---- Springs ----------------------------------------------------------------------------
-   Slightly under-damped, stepped in small fixed substeps so motion keeps real time and stays
-   stable whatever the frame rate. */
-
-export const SPRING = Object.freeze({ stiffness: 140, damping: 19 });
-
-export function createSpring(value) {
-  return { value, velocity: 0, target: value };
-}
-
-/** Advances a spring by `dt` seconds. */
-export function stepSpring(spring, dt, { stiffness, damping } = SPRING) {
-  let remaining = Math.min(dt, 0.25);
-  while (remaining > 1e-6) {
-    const h = Math.min(remaining, 1 / 240);
-    const force = stiffness * (spring.target - spring.value) - damping * spring.velocity;
-    spring.velocity += force * h;
-    spring.value += spring.velocity * h;
-    remaining -= h;
-  }
-  return spring;
-}
-
-export function springSettled(spring, epsilon = 1e-3) {
-  return Math.abs(spring.target - spring.value) < epsilon && Math.abs(spring.velocity) < epsilon * 10;
 }

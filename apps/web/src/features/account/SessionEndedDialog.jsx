@@ -21,9 +21,9 @@ function ReauthenticateForm({ email, onDismiss }) {
     setBusy(true);
     setError(null);
     try {
-      await auth.signIn({ email, password });
+      await auth.signIn({ email, password }, { signal: AbortSignal.timeout(10_000) });
     } catch (failure) {
-      if (!(failure instanceof ApiError)) setError('SyncSpace could not be reached. Try again when you’re online.');
+      if (!(failure instanceof ApiError)) setError('SyncSpace could not be reached. Check your connection and try again.');
       else if (failure.code === 'invalid_credentials') setError('That password doesn’t match this account.');
       else setError(fieldError(failure, 'password') ?? failure.message);
       setBusy(false);

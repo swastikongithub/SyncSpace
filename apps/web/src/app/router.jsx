@@ -1,6 +1,6 @@
 import { createBrowserRouter } from 'react-router';
 import { InvitePage } from '../features/auth/InvitePage.jsx';
-import { AuthLayout, RegisterPage, SignInPage } from '../features/auth/AuthPages.jsx';
+import { AuthLayout } from '../features/auth/AuthPages.jsx';
 import { MembersPage } from '../features/members/MembersPage.jsx';
 import { WorkspaceLayout } from '../features/shell/WorkspaceLayout.jsx';
 import { TrashPage } from '../features/documents/TrashPage.jsx';
@@ -17,11 +17,12 @@ export const router = createBrowserRouter([
       {
         element: <AuthLayout />,
         children: [
-          { path: '/signin', element: <SignInPage /> },
-          { path: '/register', element: <RegisterPage /> },
+          // The layout holds the form for these two, so what was typed stays when switching.
+          { path: '/signin', element: null },
+          { path: '/register', element: null },
+          { path: '/invite/:token', element: <InvitePage /> },
         ],
       },
-      { path: '/invite/:token', element: <InvitePage /> },
       {
         element: <RequireUser />,
         children: [

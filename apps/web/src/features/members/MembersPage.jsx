@@ -161,7 +161,10 @@ export function MembersPage() {
   }
 
   async function remove(member) {
-    await api.delete(`/workspaces/${workspaceId}/members/${member.user.id}`);
+    await api.delete(`/workspaces/${workspaceId}/members/${member.user.id}`).catch((failure) => {
+      refresh(); // they may be gone already, or we may no longer be an owner
+      throw failure;
+    });
     setData(`members:${workspaceId}`, (list) => list?.filter((item) => item.user.id !== member.user.id));
     invalidate('workspace');
     announce(`${member.user.name} no longer has access to ${workspace.name}.`);

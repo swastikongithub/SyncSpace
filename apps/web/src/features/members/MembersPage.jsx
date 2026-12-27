@@ -1,166 +1,91 @@
-import { useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { Copy } from 'lucide-react';
-import { can, INVITABLE_ROLES, ROLES } from '@syncspace/shared/roles';
+import { can } from '@syncspace/shared/roles';
 import { useAuth } from '../../app/auth.jsx';
-import { api, ApiError, fieldError, NetworkError } from '../../lib/api.js';
-import { copyText } from '../../lib/clipboard.js';
-import { invalidate } from '../../lib/resource.js';
+import { useLocalData } from '../../app/local-data.jsx';
+import { api, NetworkError } from '../../lib/api.js';
+import { useOnline } from '../../lib/online.js';
+import { invalidate, setData } from '../../lib/resource.js';
 import { shortDateTime } from '../../lib/time.js';
 import { useAnnounce } from '../../ui/Announcer.jsx';
 import { Button } from '../../ui/Button.jsx';
-import { Dialog } from '../../ui/Dialog.jsx';
-import { Notice } from '../../ui/Notice.jsx';
-import { PlyChip } from '../../ui/Ply.jsx';
-import { Select, SelectField, TextField } from '../../ui/TextField.jsx';
+import { plyClass } from '../../ui/Ply.jsx';
 import { useInvitations, useMembers } from '../data.js';
 import { useWorkspaceContext } from '../shell/WorkspaceLayout.jsx';
+import { ConfirmDialog } from './ConfirmDialog.jsx';
+import { errorText } from './errors.js';
+import { InviteForm } from './InviteForm.jsx';
+import { RoleMenu } from './RoleMenu.jsx';
+import { ROLE } from './roles.js';
+import { WorkspaceSettings } from './WorkspaceSettings.jsx';
 
-const ROLE_PHRASE = { owner: 'an owner', editor: 'an editor', viewer: 'a viewer' };
+const people = (count) => `${count} ${count === 1 ? 'person' : 'people'}`;
 
-const ROLE_HELP = {
-  owner: 'Manages people and the workspace, and can delete documents permanently.',
-  editor: 'Creates, edits, restores and trashes documents.',
-  viewer: 'Reads documents and sees who is here. Cannot edit.',
-};
-
-function errorText(error, fallback) {
-  if (error instanceof NetworkError) return 'This needs a connection.';
-  return error instanceof ApiError ? error.message : fallback;
+/** You first, then everyone by name: a long list is read to find someone. */
+function inOrder(members, userId) {
+  return [...members].sort((a, b) => Number(b.user.id === userId) - Number(a.user.id === userId) || a.user.name.localeCompare(b.user.name));
 }
 
-function InviteForm({ workspaceId }) {
-  const announce = useAnnounce();
-  const [email, setEmail] = useState('');
-  const [role, setRole] = useState('editor');
-  const [error, setError] = useState(null);
-  const [created, setCreated] = useState(null);
-  const [busy, setBusy] = useState(false);
-
-  async function submit(event) {
-    event.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      const { invitation, token } = await api.post(`/workspaces/${workspaceId}/invitations`, { email, role });
-      setCreated({ ...invitation, link: `${window.location.origin}/invite/${token}` });
-      setEmail('');
-      invalidate(`invitations:${workspaceId}`);
-    } catch (failure) {
-      setError(failure);
-    } finally {
-      setBusy(false);
-    }
-  }
-
+/** One person's line. `email` is null where addresses are not shown, which makes the line shorter. */
+function Row({ name, email, children }) {
   return (
-    <div className="flex flex-col gap-4">
-      <form onSubmit={submit} noValidate className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem_auto] sm:items-start">
-        <TextField label="Email address" type="email" value={email} onChange={(e) => setEmail(e.target.value)} error={fieldError(error, 'email')} autoComplete="off" />
-        <SelectField label="Role" value={role} onChange={(e) => setRole(e.target.value)}>
-          {INVITABLE_ROLES.map((value) => (
-            <option key={value} value={value}>
-              {value[0].toUpperCase() + value.slice(1)}
-            </option>
-          ))}
-        </SelectField>
-        {/* In line with the fields, below where their labels sit, whether or not an error shows. */}
-        <Button type="submit" variant="primary" busy={busy} className="sm:mt-[1.875rem]">
-          {busy ? 'Creating link…' : 'Create invite link'}
-        </Button>
-      </form>
-      <p className="text-sm text-graphite">{ROLE_HELP[role]}</p>
-      {error && !fieldError(error, 'email') && (
-        <p role="alert" className="text-sm font-semibold text-correction">
-          {errorText(error, 'The invitation could not be created.')}
-        </p>
-      )}
-      {created && (
-        <Notice tone="carbon" title={`Invite link for ${created.email}`}>
-          <p>Send this link to them. It works once, only for that email address, until {shortDateTime(created.expiresAt)}.</p>
-          <div className="mt-2 flex flex-col gap-2 sm:flex-row">
-            <input readOnly value={created.link} aria-label="Invite link" onFocus={(e) => e.target.select()} className="h-10 min-w-0 flex-1 rounded-md border border-rule-strong bg-sheet px-3 text-sm" />
-            <Button
-              size="sm"
-              className="h-10"
-              onClick={async () => {
-                if (await copyText(created.link)) announce('Invite link copied.');
-                else announce('This browser didn’t allow copying. Select the link and copy it.', { urgent: true });
-              }}
-            >
-              <Copy aria-hidden="true" size={16} /> Copy link
-            </Button>
-          </div>
-        </Notice>
-      )}
-    </div>
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2 sm:px-5">
+      <div className="min-w-0">{name}</div>
+      <div className={email === null ? '' : 'sm:row-span-2'}>{children}</div>
+      {email !== null && <div className="col-span-2 min-w-0 pb-1 pl-6 text-sm text-graphite [overflow-wrap:anywhere] sm:col-span-1">{email}</div>}
+    </li>
   );
 }
 
-function WorkspaceSettings({ workspace }) {
-  const announce = useAnnounce();
-  const navigate = useNavigate();
-  const [name, setName] = useState(workspace.name);
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [confirmName, setConfirmName] = useState('');
-  const [error, setError] = useState(null);
-
-  async function rename(event) {
-    event.preventDefault();
-    try {
-      await api.patch(`/workspaces/${workspace.id}`, { name });
-      invalidate('workspace');
-      announce('Workspace renamed.');
-    } catch (failure) {
-      announce(errorText(failure, 'Could not rename the workspace.'), { urgent: true });
-    }
-  }
-
-  async function remove() {
-    try {
-      await api.delete(`/workspaces/${workspace.id}`, { confirmName });
-      invalidate('workspaces');
-      navigate('/w', { replace: true });
-    } catch (failure) {
-      setError(errorText(failure, 'Could not delete the workspace.'));
-    }
-  }
-
+/** Holds a person's place, at the size their line will have, until the list arrives. */
+function RowToCome({ manage }) {
+  const words = <span className="inline-block h-[0.6em] rounded-sheet bg-ink/8" />;
   return (
-    <section aria-labelledby="settings-heading" className="flex flex-col gap-4 rounded-lg border border-rule p-5">
-      <h2 id="settings-heading" className="text-lg font-bold">
-        Workspace settings
-      </h2>
-      <form onSubmit={rename} className="flex flex-col gap-3 sm:flex-row sm:items-end">
-        <TextField label="Name" value={name} onChange={(e) => setName(e.target.value)} className="flex-1" maxLength={80} />
-        <Button type="submit" disabled={!name.trim() || name.trim() === workspace.name}>
-          Rename
-        </Button>
-      </form>
-      <div className="flex flex-col gap-2 border-t border-rule pt-4">
-        <p className="font-semibold">Delete this workspace</p>
-        <p className="text-sm text-graphite">Removes every document, version and membership for everyone. This can’t be undone.</p>
-        <Button variant="danger-outline" className="self-start" onClick={() => setConfirmOpen(true)}>
-          Delete workspace…
-        </Button>
+    <Row
+      name={<span className="flex h-6 items-center gap-2 before:h-5 before:w-4 before:flex-none before:rounded-sheet before:bg-ink/8 [&>span]:w-32">{words}</span>}
+      email={manage ? <span className="flex h-[1.45em] items-center [&>span]:w-44">{words}</span> : null}
+    >
+      <span className="block h-11" />
+    </Row>
+  );
+}
+
+function PersonName({ person, self }) {
+  return (
+    <span className="flex items-start gap-2">
+      <span aria-hidden="true" className={`mt-0.5 h-5 w-4 flex-none rounded-sheet border border-ply-ink/45 bg-ply ${plyClass(person.ply)}`} />
+      <span className="min-w-0 [overflow-wrap:anywhere]">
+        <span className="font-semibold">{person.name}</span>
+        {self && <span className="text-graphite"> (you)</span>}
+      </span>
+    </span>
+  );
+}
+
+function Waiting({ invitations, onWithdraw }) {
+  return (
+    <section aria-labelledby="waiting-heading" className="flex flex-col gap-3">
+      <div>
+        <h2 id="waiting-heading" tabIndex={-1} className="scroll-mt-20 text-lg font-bold">
+          Waiting to join
+        </h2>
+        <p className="max-w-[65ch] text-graphite">Lost a link? Invite the same address again: the old link stops working and you get a new one.</p>
       </div>
-      <Dialog open={confirmOpen} onClose={() => setConfirmOpen(false)} title={`Delete ${workspace.name}?`} size="sm">
-        <TextField
-          label={`Type “${workspace.name}” to confirm`}
-          value={confirmName}
-          onChange={(e) => setConfirmName(e.target.value)}
-          error={error}
-          autoComplete="off"
-        />
-        <div className="flex justify-end gap-2">
-          <Button variant="quiet" onClick={() => setConfirmOpen(false)}>
-            Cancel
-          </Button>
-          <Button variant="danger" disabled={confirmName.trim() !== workspace.name} onClick={remove}>
-            Delete workspace
-          </Button>
-        </div>
-      </Dialog>
+      <ul className="flex flex-col divide-y divide-rule border-y border-rule">
+        {invitations.map((invitation) => (
+          <li key={invitation.id} className="flex items-center gap-3 py-2">
+            <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+              <p className="font-semibold">{invitation.email}</p>
+              <p className="text-sm text-graphite">
+                {ROLE[invitation.role].name}, until {shortDateTime(invitation.expiresAt)}
+              </p>
+            </div>
+            <Button size="sm" variant="quiet" className="-mr-3 flex-none sm:mr-0" onClick={() => onWithdraw(invitation)}>
+              Withdraw<span className="sr-only"> the invitation for {invitation.email}</span>
+            </Button>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -168,194 +93,265 @@ function WorkspaceSettings({ workspace }) {
 export function MembersPage() {
   const { workspace, role } = useWorkspaceContext();
   const { user } = useAuth();
+  const { pendingDocs } = useLocalData();
   const announce = useAnnounce();
   const navigate = useNavigate();
+  const online = useOnline();
   const workspaceId = workspace?.id;
   const manage = can(role, 'members.manage');
   const members = useMembers(workspaceId);
   const invitations = useInvitations(workspaceId, manage);
-  const [leaving, setLeaving] = useState(false);
-  const [removing, setRemoving] = useState(null);
+  const [created, setCreated] = useState(null); // the invitation just made, with its link
+  const [saving, setSaving] = useState({}); // user id -> the role on its way to the server
+  const [asking, setAsking] = useState(null); // { what: 'remove' | 'leave' | 'step-down', member?, role? }
+  const withdrawing = useRef(new Set());
+  const heading = useRef(null);
+  const [handled, setHandled] = useState(0);
+
+  // The list has no copy on this device, so it is asked for again as soon as there is a connection.
+  const reconnected = useEffectEvent(() => {
+    if (members.status === 'error') void members.reload();
+    if (invitations.status === 'error') void invitations.reload();
+  });
+  useEffect(() => {
+    if (online) reconnected();
+  }, [online]);
+
+  // What was pressed is gone with the person or invitation it belonged to: carry on from the heading.
+  useEffect(() => {
+    if (handled > 0) heading.current?.focus();
+  }, [handled]);
+
+  if (!workspace) {
+    return (
+      <main id="main" aria-busy="true" className="mx-auto w-full max-w-3xl px-4 pt-6 sm:px-8">
+        <h1 className="mt-9 text-2xl font-bold">Members</h1>
+      </main>
+    );
+  }
+
+  /** Someone else may have changed our own role, or removed us: find out rather than guess. */
+  function refresh() {
+    invalidate('workspace');
+    invalidate(`members:${workspaceId}`);
+  }
 
   async function changeRole(member, next) {
+    const { id, name } = member.user;
+    setSaving((current) => ({ ...current, [id]: next }));
     try {
-      await api.patch(`/workspaces/${workspaceId}/members/${member.user.id}`, { role: next });
-      invalidate(`members:${workspaceId}`);
-      announce(`${member.user.name} is now ${ROLE_PHRASE[next]}.`);
-    } catch (failure) {
-      announce(errorText(failure, 'Could not change the role.'), { urgent: true });
-      invalidate(`members:${workspaceId}`);
+      await api.patch(`/workspaces/${workspaceId}/members/${id}`, { role: next });
+      setData(`members:${workspaceId}`, (list) => list?.map((item) => (item.user.id === id ? { ...item, role: next } : item)));
+      announce(`${id === user.id ? 'You are' : `${name} is`} now ${ROLE[next].one}.`);
+      if (id === user.id) refresh();
+    } finally {
+      setSaving(({ [id]: _, ...rest }) => rest);
     }
   }
 
-  async function removeMember(member) {
+  function chooseRole(member, next) {
+    if (member.user.id === user.id) {
+      setAsking({ what: 'step-down', member, role: next });
+      return;
+    }
+    changeRole(member, next).catch((failure) => {
+      announce(errorText(failure, `${member.user.name}’s role could not be changed.`), { urgent: true });
+      refresh();
+    });
+  }
+
+  async function remove(member) {
+    await api.delete(`/workspaces/${workspaceId}/members/${member.user.id}`);
+    setData(`members:${workspaceId}`, (list) => list?.filter((item) => item.user.id !== member.user.id));
+    invalidate('workspace');
+    announce(`${member.user.name} no longer has access to ${workspace.name}.`);
+    setAsking(null);
+    setHandled((count) => count + 1);
+  }
+
+  async function leave() {
+    await api.delete(`/workspaces/${workspaceId}/members/${user.id}`);
+    invalidate('workspaces');
+    announce(`You left ${workspace.name}.`);
+    navigate('/w', { replace: true });
+  }
+
+  async function withdraw(invitation) {
+    if (withdrawing.current.has(invitation.id)) return;
+    withdrawing.current.add(invitation.id);
     try {
-      await api.delete(`/workspaces/${workspaceId}/members/${member.user.id}`);
-      if (member.user.id === user.id) {
-        invalidate('workspaces');
-        navigate('/w', { replace: true });
-        return;
-      }
-      invalidate(`members:${workspaceId}`);
-      announce(`${member.user.name} was removed from the workspace.`);
+      await api.delete(`/workspaces/${workspaceId}/invitations/${invitation.id}`);
+      setData(`invitations:${workspaceId}`, (list) => list?.filter((item) => item.id !== invitation.id));
+      if (created?.id === invitation.id) setCreated(null);
+      announce(`The invite link for ${invitation.email} no longer works.`);
+      setHandled((count) => count + 1);
     } catch (failure) {
-      announce(errorText(failure, 'Could not remove that person.'), { urgent: true });
+      announce(errorText(failure, 'The invitation could not be withdrawn.'), { urgent: true });
+      invalidate(`invitations:${workspaceId}`);
+    } finally {
+      withdrawing.current.delete(invitation.id);
     }
   }
 
-  if (!workspace) return null;
-  const owners = members.data?.filter((member) => member.role === 'owner') ?? [];
-  const soleOwner = role === 'owner' && owners.length === 1;
+  const list = members.data ? inOrder(members.data, user.id) : null;
+  const count = list?.length ?? workspace.memberCount ?? 0;
+  const soleOwner = role === 'owner' && list?.filter((member) => member.role === 'owner').length === 1;
+  const waiting = (manage && invitations.data) || [];
+  const unsent = pendingDocs.filter((meta) => meta.workspaceId === workspaceId).length;
+  const close = () => setAsking(null);
 
   return (
-    <main id="main" className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-8 sm:px-8">
+    <main id="main" className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 pb-12 pt-6 sm:px-8">
       <div>
-        <Link to={`/w/${workspaceId}`} className="text-sm font-semibold text-carbon underline-offset-2 hover:underline">
+        <Link
+          to={`/w/${workspaceId}`}
+          className="-my-1 inline-flex min-h-11 items-center font-semibold text-carbon underline-offset-2 [overflow-wrap:anywhere] hover:underline"
+        >
           {workspace.name}
         </Link>
-        <h1 className="mt-1 text-2xl font-bold">Members</h1>
+        <div className="flex items-end justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-bold">Members</h1>
+            <p className="text-graphite">
+              {people(count)}. You’re {ROLE[role].one}
+              {manage ? '.' : ': only an owner can invite people or change roles.'}
+            </p>
+          </div>
+          {manage && <WorkspaceSettings workspace={workspace} />}
+        </div>
       </div>
 
       {manage && (
-        <section aria-labelledby="invite-heading" className="flex flex-col gap-4 rounded-sheet bg-sheet p-5 shadow-sheet">
-          <h2 id="invite-heading" className="text-lg font-bold">
-            Invite someone
-          </h2>
-          <InviteForm workspaceId={workspaceId} />
-        </section>
+        <InviteForm
+          workspaceId={workspaceId}
+          created={created}
+          onCreated={(invitation) => {
+            setCreated(invitation);
+            invalidate(`invitations:${workspaceId}`);
+          }}
+        />
       )}
 
       <section aria-labelledby="members-heading" className="flex flex-col gap-3">
-        <h2 id="members-heading" className="text-lg font-bold">
-          People in this workspace
-        </h2>
-        {members.status === 'error' && <p className="text-correction">{errorText(members.error, 'Members could not be loaded.')}</p>}
-        <ul className="flex flex-col divide-y divide-rule rounded-sheet bg-sheet shadow-sheet">
-          {members.data?.map((member) => {
-            const self = member.user.id === user.id;
-            return (
-              <li key={member.user.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center">
-                <div className="min-w-0 flex-1">
-                  <PlyChip person={member.user} detail={self ? '(you)' : null} />
-                  {member.user.email && <p className="truncate pl-6 text-sm text-graphite">{member.user.email}</p>}
-                </div>
-                <div className="flex items-center gap-2">
-                  {manage ? (
-                    <>
-                      <label className="sr-only" htmlFor={`role-${member.user.id}`}>
-                        Role for {member.user.name}
-                      </label>
-                      <Select
-                        id={`role-${member.user.id}`}
-                        value={member.role}
-                        onChange={(event) => changeRole(member, event.target.value)}
-                        className="h-10"
-                      >
-                        {ROLES.map((value) => (
-                          <option key={value} value={value}>
-                            {value[0].toUpperCase() + value.slice(1)}
-                          </option>
-                        ))}
-                      </Select>
-                      {!self && (
-                        <Button size="sm" variant="quiet" onClick={() => setRemoving(member)}>
-                          Remove
-                        </Button>
-                      )}
-                    </>
-                  ) : (
-                    <span className="text-sm font-semibold capitalize text-graphite">{member.role}</span>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-        {soleOwner ? (
-          <p className="text-sm text-graphite">You’re the only owner. Make someone else an owner before you can leave.</p>
+        <div className="flex items-center justify-between gap-4">
+          <h2 id="members-heading" ref={heading} tabIndex={-1} className="scroll-mt-20 text-lg font-bold">
+            People in this workspace
+          </h2>
+          {waiting.length > 0 && (
+            <a href="#waiting-heading" className="-my-2.5 inline-flex min-h-11 flex-none items-center font-semibold text-carbon underline-offset-2 hover:underline">
+              {waiting.length} waiting
+            </a>
+          )}
+        </div>
+        {members.status === 'error' && !list ? (
+          <div role="alert" className="flex flex-col items-start gap-3 rounded-sheet bg-sheet p-4 shadow-sheet sm:p-5">
+            <p>
+              {members.error instanceof NetworkError && !online
+                ? 'This list isn’t kept on this device. It appears here when you’re back online.'
+                : errorText(members.error, 'The list of people could not be loaded.')}
+            </p>
+            {online && (
+              <Button size="sm" onClick={() => members.reload()}>
+                Try again
+              </Button>
+            )}
+          </div>
         ) : (
-          <Button variant="danger-outline" size="sm" className="self-start" onClick={() => setLeaving(true)}>
-            Leave this workspace…
-          </Button>
+          <ul aria-busy={!list} className="flex flex-col divide-y divide-rule rounded-sheet bg-sheet shadow-sheet">
+            {list
+              ? list.map((member) => {
+                  const self = member.user.id === user.id;
+                  return (
+                    <Row key={member.user.id} name={<PersonName person={member.user} self={self} />} email={manage ? (member.user.email ?? '') : null}>
+                      {manage ? (
+                        <RoleMenu
+                          person={member.user}
+                          self={self}
+                          role={saving[member.user.id] ?? member.role}
+                          busy={Boolean(saving[member.user.id])}
+                          locked={
+                            !online
+                              ? 'Changing who is here needs a connection.'
+                              : self && soleOwner
+                                ? 'You’re the only owner. Make someone else an owner before you change your own role.'
+                                : null
+                          }
+                          onChange={(next) => chooseRole(member, next)}
+                          onRemove={() => setAsking({ what: 'remove', member })}
+                        />
+                      ) : (
+                        <span className="flex h-11 items-center text-graphite">{ROLE[member.role].name}</span>
+                      )}
+                    </Row>
+                  );
+                })
+              : Array.from({ length: count }, (_, index) => <RowToCome key={index} manage={manage} />)}
+          </ul>
         )}
+        {/* Its height is kept while the list is on its way, when it isn't known who can leave. */}
+        <div className="flex min-h-11 items-center">
+          {soleOwner && <p className="max-w-[65ch] text-graphite">You’re the only owner. Make someone else an owner before you can leave.</p>}
+          {list && !soleOwner && (
+            <Button variant="quiet" size="sm" className="-ml-3" onClick={() => setAsking({ what: 'leave' })}>
+              Leave this workspace…
+            </Button>
+          )}
+        </div>
       </section>
 
-      {manage && invitations.data?.length > 0 && (
-        <section aria-labelledby="pending-heading" className="flex flex-col gap-3">
-          <h2 id="pending-heading" className="text-lg font-bold">
-            Pending invitations
-          </h2>
-          <ul className="flex flex-col divide-y divide-rule rounded-lg border border-rule">
-            {invitations.data.map((invitation) => (
-              <li key={invitation.id} className="flex flex-col gap-2 px-5 py-3 sm:flex-row sm:items-center">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold">{invitation.email}</p>
-                  <p className="text-sm text-graphite">
-                    As {invitation.role}, until {shortDateTime(invitation.expiresAt)}
-                  </p>
-                </div>
-                <Button
-                  size="sm"
-                  variant="quiet"
-                  onClick={async () => {
-                    try {
-                      await api.delete(`/workspaces/${workspaceId}/invitations/${invitation.id}`);
-                      invalidate(`invitations:${workspaceId}`);
-                      announce('Invitation withdrawn.');
-                    } catch (failure) {
-                      announce(errorText(failure, 'Could not withdraw the invitation.'), { urgent: true });
-                    }
-                  }}
-                >
-                  Withdraw
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </section>
+      {/* How many are waiting isn't known until they arrive, so they are last, with nothing below to push. */}
+      {waiting.length > 0 && <Waiting invitations={waiting} onWithdraw={withdraw} />}
+      {manage && invitations.status === 'error' && !invitations.data && online && (
+        <p role="alert" className="text-correction">
+          {errorText(invitations.error, 'The list of invitations could not be loaded.')}
+        </p>
       )}
 
-      {manage && <WorkspaceSettings workspace={workspace} />}
+      <ConfirmDialog
+        open={asking?.what === 'remove'}
+        onClose={close}
+        title={`Remove ${asking?.member?.user.name}?`}
+        keep="Keep them"
+        act="Remove"
+        busyLabel="Removing…"
+        onAct={() => remove(asking.member)}
+      >
+        <p>They lose access to every document in {workspace.name} straight away, including any they have open.</p>
+        <p>What they wrote stays, except edits that haven’t left their device yet.</p>
+      </ConfirmDialog>
 
-      <Dialog open={Boolean(removing)} onClose={() => setRemoving(null)} title={`Remove ${removing?.user.name ?? ''}?`} size="sm">
-        <p className="text-sm">
-          They lose access to every document in {workspace.name} straight away, including any they have open. Edits they made are
-          kept.
-        </p>
-        <div className="flex justify-end gap-2">
-          <Button variant="quiet" onClick={() => setRemoving(null)}>
-            Keep them
-          </Button>
-          <Button
-            variant="danger"
-            onClick={() => {
-              const target = removing;
-              setRemoving(null);
-              void removeMember(target);
-            }}
-          >
-            Remove from workspace
-          </Button>
-        </div>
-      </Dialog>
+      <ConfirmDialog
+        open={asking?.what === 'step-down'}
+        onClose={close}
+        title="Stop being an owner?"
+        keep="Stay an owner"
+        act={asking?.role ? `Become ${ROLE[asking.role].one}` : ''}
+        busyLabel="Changing…"
+        onAct={async () => {
+          await changeRole(asking.member, asking.role);
+          close();
+        }}
+      >
+        <p>You can no longer invite or remove people, or change this workspace. Only another owner can make you an owner again.</p>
+      </ConfirmDialog>
 
-      <Dialog open={leaving} onClose={() => setLeaving(false)} title={`Leave ${workspace.name}?`} size="sm">
-        <p className="text-sm">You’ll lose access to its documents until someone invites you again.</p>
-        <div className="flex justify-end gap-2">
-          <Button variant="quiet" onClick={() => setLeaving(false)}>
-            Stay
-          </Button>
-          <Button
-            variant="danger"
-            onClick={() => {
-              setLeaving(false);
-              void removeMember({ user: { id: user.id, name: user.name } });
-            }}
-          >
-            Leave workspace
-          </Button>
-        </div>
-      </Dialog>
+      <ConfirmDialog
+        open={asking?.what === 'leave'}
+        onClose={close}
+        title={`Leave ${workspace.name}?`}
+        keep="Stay"
+        act="Leave workspace"
+        busyLabel="Leaving…"
+        onAct={leave}
+      >
+        <p>You lose access to its documents until an owner invites you again. What you wrote stays for the others.</p>
+        {unsent > 0 && (
+          <p className="font-semibold">
+            {unsent === 1 ? 'One document here has' : `${unsent} documents here have`} edits that haven’t reached the server. If you leave now, the
+            others never get them.
+          </p>
+        )}
+      </ConfirmDialog>
     </main>
   );
 }

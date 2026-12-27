@@ -11,6 +11,8 @@ const VARIANTS = {
   primary: 'font-semibold bg-carbon text-sheet hover:bg-carbon-strong active:bg-carbon-strong disabled:bg-ink/10 disabled:text-graphite',
   outline:
     'font-semibold border border-rule-strong bg-sheet text-ink hover:border-carbon hover:text-carbon active:bg-carbon-wash disabled:border-rule disabled:bg-transparent disabled:text-graphite',
+  // Looks unavailable, but can be pressed to hear why.
+  unavailable: 'font-semibold border border-rule-strong text-graphite active:bg-ink/6',
   quiet: 'font-semibold text-ink hover:bg-ink/6 active:bg-ink/10 disabled:bg-transparent disabled:text-graphite',
   danger: 'font-semibold bg-correction text-sheet hover:bg-correction-strong active:bg-correction-strong disabled:bg-ink/10 disabled:text-graphite',
   'danger-outline': 'font-semibold border border-correction text-correction hover:bg-correction-wash active:bg-correction-wash disabled:border-rule disabled:text-graphite',

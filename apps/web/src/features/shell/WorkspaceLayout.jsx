@@ -2,10 +2,10 @@ import { useEffect } from 'react';
 import { Outlet, useMatch, useOutletContext, useParams } from 'react-router';
 import { useAuth } from '../../app/auth.jsx';
 import { DeskMessage } from '../../app/RootLayout.jsx';
-import { ApiError } from '../../lib/api.js';
+import { ApiError, NetworkError } from '../../lib/api.js';
 import { deviceMemory } from '../../lib/device-memory.js';
-import { ButtonLink } from '../../ui/Button.jsx';
-import { useWorkspace } from '../data.js';
+import { Button, ButtonLink } from '../../ui/Button.jsx';
+import { useRetryOnline, useWorkspace } from '../data.js';
 import { AppHeader } from './AppHeader.jsx';
 import { DocumentTray } from './DocumentTray.jsx';
 
@@ -17,6 +17,7 @@ export function WorkspaceLayout() {
   const { workspaceId } = useParams();
   const { user } = useAuth();
   const workspace = useWorkspace(workspaceId);
+  useRetryOnline(workspace);
   const inDocument = useMatch('/w/:workspaceId/d/:docId');
 
   useEffect(() => {
@@ -26,14 +27,24 @@ export function WorkspaceLayout() {
   if (workspace.status === 'error' && !workspace.data) {
     const missing = workspace.error instanceof ApiError && workspace.error.status === 404;
     if (missing && user) deviceMemory.setLastWorkspace(user.id, null);
+    const unreachable = workspace.error instanceof NetworkError;
     return (
       <DeskMessage
-        title={missing ? 'Workspace not found' : 'This workspace isn’t on this device'}
-        action={<ButtonLink to="/w" variant="primary">See your workspaces</ButtonLink>}
+        title={missing ? 'Workspace not found' : unreachable ? 'This workspace isn’t on this device' : 'This workspace couldn’t be opened'}
+        action={
+          <>
+            {!missing && <Button onClick={workspace.reload}>Try again</Button>}
+            <ButtonLink to="/w" variant="primary">
+              See your workspaces
+            </ButtonLink>
+          </>
+        }
       >
         {missing
           ? 'It may have been deleted, or you may no longer be a member.'
-          : 'You’re offline and this workspace hasn’t been opened on this device before.'}
+          : unreachable
+            ? 'The server can’t be reached, and this workspace hasn’t been opened on this device before.'
+            : workspace.error.message}
       </DeskMessage>
     );
   }

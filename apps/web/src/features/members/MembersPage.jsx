@@ -242,7 +242,7 @@ export function MembersPage() {
           </h2>
           {waiting.length > 0 && (
             <a href="#waiting-heading" className="-my-2.5 inline-flex min-h-11 flex-none items-center font-semibold text-carbon underline-offset-2 hover:underline">
-              {waiting.length} waiting
+              {waiting.length} waiting to join
             </a>
           )}
         </div>

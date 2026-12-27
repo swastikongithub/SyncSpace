@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { ArrowLeft, Download, History, Link2, MoreHorizontal, Pin, PinOff, Trash2 } from 'lucide-react';
 import { can } from '@syncspace/shared/roles';
@@ -9,7 +8,8 @@ import { api, ApiError, NetworkError } from '../../lib/api.js';
 import { copyText } from '../../lib/clipboard.js';
 import { useOnline } from '../../lib/online.js';
 import { invalidate, setData } from '../../lib/resource.js';
-import { describeSync, transitionMessage } from '../../sync/status.js';
+import { describeSync, hasOpened, transitionMessage } from '../../sync/status.js';
+import { useCalm } from '../../sync/useCalm.js';
 import { useDocSession } from '../../sync/useDocSession.js';
 import { usePresence } from '../../sync/usePresence.js';
 import { useSlipped } from '../../sync/useSlipped.js';
@@ -20,7 +20,7 @@ import { Menu } from '../../ui/Menu.jsx';
 import { Notice } from '../../ui/Notice.jsx';
 import { PlySheet } from '../../ui/Ply.jsx';
 import { RegistrationMark } from '../../ui/RegistrationMark.jsx';
-import { useDocumentMeta } from '../data.js';
+import { useDocumentMeta, useDocuments } from '../data.js';
 import { HistoryPanel } from '../history/HistoryPanel.jsx';
 import { useWorkspaceContext } from '../shell/WorkspaceLayout.jsx';
 import { CopiesPanel } from './CopiesPanel.jsx';
@@ -62,6 +62,11 @@ function downloadHtml(editor, title) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/** Faults the page itself explains: a dialog, a notice, or a message in place of the sheet. */
+const EXPLAINED = new Set([4401, 4403, 4404, 4410]);
+/** Of those, the ones whose notice is read out as it appears. */
+const READ_OUT = new Set([4401, 4403]);
+
 function PresenceStack({ people }) {
   if (people.length === 0) return null;
   return (
@@ -76,7 +81,13 @@ function PresenceStack({ people }) {
   );
 }
 
+/** A page of its own for each document: no notice, open version or title is carried to the next. */
 export function DocumentPage() {
+  const { docId } = useParams();
+  return <OpenDocument key={docId} />;
+}
+
+function OpenDocument() {
   const { docId, workspaceId } = useParams();
   const { role: workspaceRole } = useWorkspaceContext();
   const auth = useAuth();
@@ -86,8 +97,8 @@ export function DocumentPage() {
   const location = useLocation();
   const wide = useWideLayout();
   const meta = useDocumentMeta(docId);
+  const documents = useDocuments(workspaceId);
   const info = meta.data?.document ?? null;
-  const role = meta.data?.role ?? workspaceRole;
 
   const [editor, setEditor] = useState(null);
   const [toolbarTarget, setToolbarTarget] = useState(null);
@@ -97,6 +108,7 @@ export function DocumentPage() {
   const [version, setVersion] = useState(null);
   const [notice, setNotice] = useState(null);
   const [confirmTrash, setConfirmTrash] = useState(false);
+  const [trashing, setTrashing] = useState(false);
 
   const onRecovery = useCallback(
     ({ uploaded }) => {
@@ -121,11 +133,15 @@ export function DocumentPage() {
     onRecovery,
     onRestored,
   });
+  // The server says on connecting, and at once when it changes; until then, what was last known.
+  const role = state.role ?? meta.data?.role ?? workspaceRole;
   const people = usePresence(session);
   useTicker(state.connection === 'waiting');
-  const summary = session ? describeSync(state, { hasStorage }) : null;
-  // The words follow every edit exactly; the mark and the pile move only when a copy is really out.
-  const slipped = useSlipped((summary?.pending ?? 0) > 0, summary?.connected ?? false);
+  // `exact` decides and counts. `summary` is what is shown: its words hold still while writing, and
+  // the mark and the pile move only when a copy is really out.
+  const exact = session ? describeSync(state, { hasStorage }) : null;
+  const slipped = useSlipped((exact?.pending ?? 0) > 0, exact?.connected ?? false);
+  const summary = useCalm(exact, slipped);
   const mark = summary?.mark === 'sending' && !slipped ? 'register' : summary?.mark;
 
   // Announce meaningful transitions (offline, back online, faults) for screen-reader users.
@@ -134,7 +150,9 @@ export function DocumentPage() {
     if (!summary) return;
     const message = transitionMessage(previous.current, summary);
     previous.current = summary;
-    if (message) announce(message, { visible: summary.mark === 'fault', urgent: summary.mark === 'fault' });
+    if (!message || READ_OUT.has(state.blocked?.code) || state.readOnlyRejected) return;
+    const fault = summary.mark === 'fault';
+    announce(message, { visible: fault && !EXPLAINED.has(state.blocked?.code), urgent: fault });
   });
 
   // A socket closed for an ended session shows the sign-in dialog instead of leaving the page.
@@ -147,25 +165,32 @@ export function DocumentPage() {
     if (auth.status === 'signed-in' && session && blockedCode === 4401) session.reconnect();
   }, [auth.status, session, blockedCode]);
 
-  // Keep the title shown in lists in step with the content as people type it.
+  // The title as it stands in the document. The server's own record of it follows a little later, so
+  // whatever was last fetched is put right here, for the bar and for the lists.
+  const [written, setWritten] = useState(null);
   useEffect(() => {
     if (!editor) return undefined;
-    const update = () => {
-      const title = editor.state.doc.firstChild?.textContent ?? '';
-      setData(`doc:${docId}`, (current) =>
-        current && current.document.title !== title ? { ...current, document: { ...current.document, title } } : current,
-      );
-      setData(`docs:${workspaceId}`, (list) =>
-        list?.some((item) => item.id === docId && item.title !== title)
-          ? list.map((item) => (item.id === docId ? { ...item, title } : item))
-          : list,
-      );
+    const read = () => setWritten(editor.state.doc.firstChild?.textContent ?? '');
+    read();
+    editor.on('update', read);
+    return () => {
+      editor.off('update', read);
+      setWritten(null);
     };
-    editor.on('update', update);
-    return () => editor.off('update', update);
-  }, [editor, docId, workspaceId]);
+  }, [editor]);
+  const listed = documents.data?.find((item) => item.id === docId)?.title;
+  const fetched = info?.title;
+  useEffect(() => {
+    if (written === null) return;
+    if (fetched !== undefined && fetched !== written) {
+      setData(`doc:${docId}`, (current) => ({ ...current, document: { ...current.document, title: written } }));
+    }
+    if (listed !== undefined && listed !== written) {
+      setData(`docs:${workspaceId}`, (list) => list.map((item) => (item.id === docId ? { ...item, title: written } : item)));
+    }
+  }, [written, fetched, listed, docId, workspaceId]);
 
-  const title = info?.title ?? '';
+  const title = written ?? fetched ?? '';
   // The server states the role on connect. Before that (e.g. opened offline), use the role saved on
   // this device; the server still refuses edits from a role that no longer allows them.
   const canEdit = !state.blocked && (state.role ? Boolean(session?.canEdit) : can(role, 'doc.edit'));
@@ -179,22 +204,26 @@ export function DocumentPage() {
   }
 
   async function togglePin() {
+    const pinned = !info.pinned;
     try {
-      const { document: updated } = await api.patch(`/documents/${docId}`, { pinned: !info.pinned });
+      const { document: updated } = await api.patch(`/documents/${docId}`, { pinned });
       setData(`doc:${docId}`, (current) => ({ ...current, document: updated }));
       invalidate(`docs:${workspaceId}`);
+      announce(pinned ? 'Pinned to the top of the list.' : 'Unpinned.');
     } catch (error) {
       announce(error instanceof NetworkError ? 'Pinning needs a connection.' : error.message, { urgent: true });
     }
   }
 
   async function moveToTrash() {
+    setTrashing(true);
     try {
       await api.post(`/documents/${docId}/trash`);
       invalidate(`docs:${workspaceId}`);
       announce('Moved to the trash.');
       navigate(`/w/${workspaceId}`);
     } catch (error) {
+      setTrashing(false);
       setConfirmTrash(false);
       announce(error instanceof NetworkError ? 'Moving to the trash needs a connection.' : error.message, { urgent: true });
     }
@@ -211,10 +240,16 @@ export function DocumentPage() {
     }
   }
 
+  const pending = exact?.pending ?? 0;
+  const pendingPhrase = `${pending.toLocaleString()} ${pending === 1 ? 'edit' : 'edits'}`;
+
   // ---- Whole-page states ---------------------------------------------------------------
   let body = null;
   const metaMissing = meta.status === 'error' && meta.error instanceof ApiError && meta.error.status === 404;
-  if (metaMissing || blockedCode === 4404) {
+  // Words the server never received stay on screen, whatever has become of the document there.
+  const unsentHere = pending > 0;
+  const gone = metaMissing || blockedCode === 4404;
+  if (gone && !unsentHere) {
     body = (
       <SheetMessage
         title="This document isn’t available"
@@ -240,13 +275,17 @@ export function DocumentPage() {
         }
       >
         {can(role, 'doc.untrash') ? 'Restore it to open and edit it again.' : 'Ask an editor to restore it.'}
+        {unsentHere &&
+          (hasStorage
+            ? ` This device still has ${pendingPhrase} the server never received. They are sent once the document is restored.`
+            : ` This tab still has ${pendingPhrase} the server never received. Keep it open until the document is restored.`)}
       </SheetMessage>
     );
   } else if (phase === 'locked' || phase === 'moved') {
     body = <LockedState moved={phase === 'moved'} onTakeOver={takeOver} workspaceId={workspaceId} />;
   } else if (!session) {
     body = <LoadingSheet />;
-  } else if (!state.hasLocalCopy && !state.serverSynced) {
+  } else if (!hasOpened(state)) {
     body = state.connection === 'offline' ? <NotOnDeviceState workspaceId={workspaceId} /> : <LoadingSheet />;
   }
   const ready = !body;
@@ -284,7 +323,7 @@ export function DocumentPage() {
         else announce('This browser didn’t allow copying. Copy the address from the address bar.', { urgent: true });
       },
     },
-    { key: 'download', label: 'Download as HTML', icon: Download, onSelect: () => editor && downloadHtml(editor, title), disabled: !editor },
+    { key: 'download', label: 'Download as HTML', icon: Download, onSelect: () => editor && downloadHtml(editor, title), disabled: !editor, hint: editor ? undefined : 'Not open yet' },
     ...(can(role, 'doc.trash')
       ? [
           { separator: true },
@@ -295,19 +334,28 @@ export function DocumentPage() {
 
   // The side panel sticks just below the app header and the document bar (plus its toolbar row).
   // Its room is kept while the document loads, so the page doesn't drop when the tools arrive.
-  const toolbarVisible = !version && (ready ? canEdit : !body?.props.title && (!role || can(role, 'doc.edit')));
-  const stickyTop = toolbarVisible ? 'calc(3.5rem + 6.2rem)' : 'calc(3.5rem + 3.1rem)';
+  // A viewer's note takes the same row, so nothing moves when it arrives or a role changes.
+  const barRow = !version && (ready ? canEdit || !role || role === 'viewer' : body.type === LoadingSheet);
+  const stickyTop = barRow ? 'calc(3.5rem + 6.2rem)' : 'calc(3.5rem + 3.1rem)';
+
+  // What the browser itself brings into view (the cursor on an arrow key, a focused link) also
+  // stops short of the bars at the top.
+  useEffect(() => {
+    const { style } = window.document.documentElement;
+    style.scrollPaddingTop = version ? '' : `calc(${stickyTop} + 1.5rem)`; // the version viewer has its own
+    return () => (style.scrollPaddingTop = '');
+  }, [stickyTop, version]);
 
   const downloadAction = editor && (
     <Button size="sm" onClick={() => downloadHtml(editor, title)}>
       Download what’s on this device
     </Button>
   );
-  const pendingPhrase = summary ? `${summary.pending} ${summary.pending === 1 ? 'edit' : 'edits'}` : '';
 
   return (
     <main id="main" className="flex min-h-full flex-col">
-      <div className="sticky top-14 z-10 border-b border-rule bg-desk">
+      {/* In a short window (a phone on its side) the title's row slides under the header; the tools stay. */}
+      <div data-doc-bar className="sticky top-14 z-10 border-b border-rule bg-desk [@media(max-height:28rem)]:top-0 [@media(max-height:28rem)]:sm:top-2">
         <div className="flex h-14 items-center gap-1 px-1 sm:h-12 sm:gap-2 sm:px-4">
           <Link
             to={`/w/${workspaceId}`}
@@ -316,10 +364,10 @@ export function DocumentPage() {
           >
             <ArrowLeft aria-hidden="true" size={19} />
           </Link>
-          {/* On a phone the status sits under the title, so neither is cut short. There the whole
-              block opens the copies: the button's hit area covers the title above it. */}
-          <div className="relative flex min-w-0 flex-1 flex-col items-start gap-0.5 sm:flex-row sm:items-center sm:gap-2">
-            <p data-doc-bar-title className="w-full truncate font-writing font-semibold leading-snug sm:w-auto">
+          {/* On a phone the status sits under the title, so neither is cut short. There the button
+              covers them both, with its words at the bottom. */}
+          <div className="relative flex h-full min-w-0 flex-1 flex-col items-start pt-1.5 sm:flex-row sm:items-center sm:gap-2 sm:pt-0">
+            <p data-doc-bar-title dir="auto" title={title || undefined} className="w-full truncate font-writing font-semibold leading-snug sm:w-auto">
               {title || 'Untitled'}
             </p>
             {summary && (
@@ -327,7 +375,7 @@ export function DocumentPage() {
                 type="button"
                 onClick={showCopies}
                 aria-label={`Sync status: ${summary.headline}. Show copies`}
-                className="flex max-w-full items-center gap-1.5 rounded-md before:absolute before:-inset-y-1.5 before:inset-x-0 sm:h-10 sm:flex-none sm:gap-2 sm:px-2 sm:before:hidden sm:hover:bg-ink/6 sm:active:bg-ink/10"
+                className="absolute inset-x-0 inset-y-1 flex items-end gap-1.5 rounded-md pb-0.5 focus-visible:-outline-offset-2 sm:static sm:h-10 sm:flex-none sm:items-center sm:gap-2 sm:px-2 sm:pb-0 sm:hover:bg-ink/6 sm:active:bg-ink/10"
               >
                 <RegistrationMark state={mark} size={20} />
                 <span
@@ -364,25 +412,31 @@ export function DocumentPage() {
           />
         </div>
         {/* The editor's formatting toolbar is portalled here so it stays in the sticky bar. */}
-        <div ref={setToolbarTarget} className={toolbarVisible ? 'min-h-[3.0625rem] border-t border-rule/70' : 'hidden'} />
+        <div ref={setToolbarTarget} className={barRow ? 'min-h-[3.0625rem] border-t border-rule/70' : 'hidden'}>
+          {barRow && !(ready && canEdit) && role === 'viewer' && (
+            <p className="flex min-h-12 items-center px-3 text-sm text-graphite sm:px-4">You’re a viewer in this workspace: read only.</p>
+          )}
+        </div>
       </div>
 
       <div className={`grid flex-1 ${wide ? 'grid-cols-[minmax(0,1fr)_20rem]' : ''}`}>
         <div className="min-w-0 px-3 pb-16 pt-4 sm:px-6">
           {ready && (
             <div className="mx-auto flex max-w-[46rem] flex-col gap-3">
-              {role === 'viewer' && !state.readOnlyRejected && (
-                <Notice tone="info">You’re a viewer in this workspace: you can read and see who’s here, but not edit.</Notice>
-              )}
               {state.readOnlyRejected && (
                 <Notice tone="error" role="alert" title="Your edits can’t be saved" action={downloadAction}>
                   Your role is now viewer, so the {pendingPhrase} on this device can’t reach the server. They stay here until you
                   download them or an owner makes you an editor again.
                 </Notice>
               )}
-              {blockedCode === 4403 && (
-                <Notice tone="error" role="alert" title="Your access to this workspace was removed" action={downloadAction}>
-                  {summary.pending > 0 ? `${pendingPhrase} on this device can’t be sent.` : 'This copy will no longer update.'}
+              {(blockedCode === 4403 || gone) && (
+                <Notice
+                  tone="error"
+                  role="alert"
+                  title={gone ? 'This document isn’t available any more' : 'Your access to this workspace was removed'}
+                  action={downloadAction}
+                >
+                  {unsentHere ? `${pendingPhrase} on this device can’t be sent.` : 'This copy will no longer update.'}
                 </Notice>
               )}
               {notice?.kind === 'recovered' && (
@@ -432,7 +486,7 @@ export function DocumentPage() {
                 canEdit={canEdit}
                 onReady={setEditor}
                 focusTitle={Boolean(location.state?.focusTitle)}
-                toolbarSlot={(toolbar) => (toolbarTarget ? createPortal(toolbar, toolbarTarget) : null)}
+                toolbarTarget={toolbarTarget}
               />
             </article>
           )}
@@ -446,13 +500,14 @@ export function DocumentPage() {
       </div>
 
       {!wide && summary && (
-        <Dialog open={panel === 'copies'} onClose={() => setPanel(null)} title="Sync status">
+        <Dialog open={panel === 'copies'} onClose={() => setPanel(null)} title="Copies of this document">
           <CopiesPanel summary={summary} state={state} people={people} slipped={slipped} />
         </Dialog>
       )}
       {!wide && ready && (
-        <Dialog open={panel === 'history'} onClose={() => setPanel(null)} title="History" size="lg">
-          <div className="h-[65dvh]">
+        <Dialog open={panel === 'history'} onClose={() => setPanel(null)} title="History" size="lg" placement="top">
+          {/* As tall as its list, up to a limit; the top stays put when the versions arrive. */}
+          <div className="flex max-h-[65dvh] min-h-[min(16rem,65dvh)] flex-col [&>section]:min-h-0">
             {historyPanel((next) => {
               setVersion(next);
               setPanel(null);
@@ -472,7 +527,7 @@ export function DocumentPage() {
           <Button variant="quiet" onClick={() => setConfirmTrash(false)}>
             Keep it
           </Button>
-          <Button variant="danger" onClick={moveToTrash}>
+          <Button variant="danger" onClick={moveToTrash} busy={trashing}>
             Move to trash
           </Button>
         </div>

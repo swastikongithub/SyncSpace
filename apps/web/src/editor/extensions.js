@@ -40,16 +40,6 @@ export function isAllowedLink(url) {
   return typeof url === 'string' && ALLOWED_LINK.test(url.trim());
 }
 
-function caret(user) {
-  const element = document.createElement('span');
-  element.className = `ss-caret ${plyClass(user.ply)}`;
-  const label = document.createElement('span');
-  label.className = 'ss-caret__label';
-  label.textContent = user.name ?? 'Someone';
-  element.append(label);
-  return element;
-}
-
 function remoteSelection(user) {
   return { class: `ss-remote-selection ${plyClass(user.ply)}` };
 }
@@ -79,23 +69,20 @@ export function schemaExtensions() {
   ];
 }
 
-export function buildExtensions({ session, user }) {
+export function buildExtensions({ session, user, renderCaret }) {
   return [
     ...schemaExtensions(),
     Placeholder.configure({
       showOnlyWhenEditable: false,
       showOnlyCurrent: false,
-      placeholder: ({ node, editor }) => {
-        if (node.type.name === 'title') return 'Untitled';
-        const doc = editor.state.doc;
-        return doc.childCount === 2 && doc.lastChild === node ? 'Start writing…' : '';
-      },
+      // "Start writing…" is in app.css: which paragraph is the only one is not known here in time.
+      placeholder: ({ node }) => (node.type.name === 'title' ? 'Untitled' : ''),
     }),
     Collaboration.configure({ document: session.doc, field: 'default' }),
     CollaborationCaret.configure({
       provider: session,
       user: { name: user.name, ply: user.ply },
-      render: caret,
+      render: renderCaret,
       selectionRender: remoteSelection,
     }),
     PendingInk,

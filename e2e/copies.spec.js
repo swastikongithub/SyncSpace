@@ -122,3 +122,16 @@ test('a second tab says so and can take over with everything written', async ({ 
   await expect(editor(second)).toContainText('Written in the first tab.');
   await expect(page.getByRole('heading', { name: 'You’re now editing this document in another tab' })).toBeVisible();
 });
+
+test('where the browser keeps nothing, losing the connection leaves the words on screen and says so', async ({ page, context }) => {
+  await page.addInitScript(() => Object.defineProperty(window, 'indexedDB', { value: undefined }));
+  await start(page, 'Private');
+  await expect(copies(page)).toContainText('Not kept here');
+  await context.setOffline(true);
+  await page.keyboard.type('Unsaved');
+  await expectStatus(page, 'Not saved anywhere yet');
+  await expect(editor(page)).toContainText('Unsaved');
+  await expect(copies(page)).toContainText('7 edits are only in this tab');
+  await context.setOffline(false);
+  await expectStatus(page, 'Stored on server');
+});

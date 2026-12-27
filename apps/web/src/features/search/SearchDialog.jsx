@@ -1,60 +1,92 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Search } from 'lucide-react';
+import { LIMITS } from '@syncspace/shared/limits';
+import { useAuth } from '../../app/auth.jsx';
 import { useLocalData } from '../../app/local-data.jsx';
-import { api, NetworkError } from '../../lib/api.js';
+import { useOnline } from '../../lib/online.js';
+import { Button } from '../../ui/Button.jsx';
 import { Dialog } from '../../ui/Dialog.jsx';
+import { useWorkspaces } from '../data.js';
+import { find } from './find.js';
+import { Marked } from './Marked.jsx';
 
-async function searchLocally(store, text) {
-  const docs = await store.listDocs();
-  const needle = text.toLowerCase();
-  return docs
-    .filter((meta) => (meta.title || '').toLowerCase().includes(needle))
-    .map((meta) => ({ id: meta.docId, workspaceId: meta.workspaceId, title: meta.title, snippet: null, workspaceName: null }));
+const SHORTEST = 2;
+const ASK_AFTER_MS = 180; // of no typing
+const SAY_SO_AFTER_MS = 600; // a quick answer needs no "Searching…"
+const MOST = 25; // what the server sends
+
+const documents = (count) => `${count} ${count === 1 ? 'document' : 'documents'}`;
+
+/** What is known about the last answer, in one sentence. It names its own words: they may lag behind the box. */
+function summary({ items, query, looked }, online) {
+  const found = items.length;
+  if (looked === 0) return `${online ? 'SyncSpace can’t be reached' : 'You’re offline'}, and no documents are kept on this device to look through.`;
+  if (looked !== undefined) {
+    const where = `${online ? 'SyncSpace can’t be reached' : 'You’re offline'}, so this looks only at the titles of ${
+      looked === 1 ? 'the one document' : `the ${looked} documents`
+    } on this device.`;
+    return found > 0 ? where : `${where} None match “${query}”.`;
+  }
+  if (found === 0) return `No documents match “${query}”.`;
+  if (found >= MOST) return `The ${MOST} most recently edited documents that match “${query}”.`;
+  return `${documents(found)} ${found === 1 ? 'matches' : 'match'} “${query}”.`;
 }
 
 /** Mounted each time the dialog opens, so it always starts empty. */
 function SearchPanel({ onClose, workspaceId }) {
   const navigate = useNavigate();
   const { store } = useLocalData();
+  const { status: session } = useAuth();
+  const online = useOnline();
+  const workspaces = useWorkspaces();
   const [query, setQuery] = useState('');
-  const [result, setResult] = useState({ query: '', status: 'idle', items: [], offline: false });
+  // The last answer. It stays, with its own words marked, until the answer for the words now in
+  // the box is here, so results neither flicker nor vanish while someone types.
+  const [answer, setAnswer] = useState(null);
+  const [slow, setSlow] = useState(null);
+  const [attempt, setAttempt] = useState(0);
   const [active, setActive] = useState(0);
+  // Small until there is something to list. From then on it keeps one height, whatever is typed.
+  const [tall, setTall] = useState(false);
   const listId = useId();
   const list = useRef(null);
   const text = query.trim();
+  const searchable = text.length >= SHORTEST;
+  // Asked again when the words change, and when signing in or a connection may change the answer.
+  const question = [text, session, online, attempt].join('\n');
 
   useEffect(() => {
-    if (text.length < 2) return undefined;
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      setResult({ query: text, status: 'loading', items: [], offline: false });
-      try {
-        const { results } = await api.get(`/search?q=${encodeURIComponent(text)}`);
-        if (!cancelled) setResult({ query: text, status: 'done', items: results, offline: false });
-      } catch (error) {
-        if (cancelled) return;
-        if (error instanceof NetworkError && store) {
-          setResult({ query: text, status: 'done', items: await searchLocally(store, text), offline: true });
-        } else {
-          setResult({ query: text, status: 'error', items: [], offline: false, message: error.message });
-        }
-      }
-    }, 180);
+    if (!searchable) return undefined;
+    const request = new AbortController();
+    const ask = setTimeout(async () => {
+      const found = await find(text, { store, signal: request.signal });
+      // Another question has been asked since: this answer is never shown over a newer one.
+      if (request.signal.aborted) return;
+      setAnswer({ ...found, query: text, question });
+      setActive(0);
+      if (found.items.length > 0) setTall(true);
+    }, ASK_AFTER_MS);
+    const late = setTimeout(() => setSlow(question), SAY_SO_AFTER_MS);
     return () => {
-      cancelled = true;
-      clearTimeout(timer);
+      clearTimeout(ask);
+      clearTimeout(late);
+      request.abort();
     };
-  }, [text, store]);
+  }, [question, searchable, text, store]);
 
-  // Results for an older query are not shown once the query has changed.
-  const current = text.length >= 2 && result.query === text ? result : { status: text.length >= 2 ? 'loading' : 'idle', items: [] };
-  const items = workspaceId
-    ? [...current.items].sort((a, b) => Number(b.workspaceId === workspaceId) - Number(a.workspaceId === workspaceId))
-    : current.items;
+  const current = answer?.question === question;
+  const items = answer
+    ? [...answer.items].sort((a, b) => Number(b.workspaceId === workspaceId) - Number(a.workspaceId === workspaceId))
+    : [];
+  const nameOf = (id) => workspaces.data?.find((workspace) => workspace.id === id)?.name;
+
+  function type(value) {
+    setQuery(value);
+    if (value.trim().length < SHORTEST) setAnswer(null);
+  }
 
   function go(item) {
-    if (!item?.workspaceId) return;
     onClose();
     navigate(`/w/${item.workspaceId}/d/${item.id}`);
   }
@@ -62,50 +94,68 @@ function SearchPanel({ onClose, workspaceId }) {
   // Moving through the results with the arrow keys keeps the chosen one in view.
   useEffect(() => {
     list.current?.children[active]?.scrollIntoView({ block: 'nearest' });
-  }, [active]);
+  }, [active, answer]);
 
   function onKeyDown(event) {
+    // Enter also accepts a word being composed (Japanese, Chinese, Korean).
+    if (event.nativeEvent.isComposing) return;
     if (event.key === 'ArrowDown') {
       event.preventDefault();
-      setActive((index) => Math.min(index + 1, items.length - 1));
+      setActive((index) => Math.max(0, Math.min(index + 1, items.length - 1)));
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
       setActive((index) => Math.max(index - 1, 0));
     } else if (event.key === 'Enter') {
       event.preventDefault();
-      go(items[active]);
+      // Only a result for the words in the box: never one that is about to be replaced.
+      if (current && items[active]) go(items[active]);
     }
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="relative">
+    <div className={`flex flex-col gap-3 ${tall ? 'h-[clamp(15rem,calc(100dvh-14rem),28rem)]' : ''}`}>
+      <div className="relative flex-none">
         <Search aria-hidden="true" size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-graphite" />
         <input
           data-autofocus
           role="combobox"
+          aria-autocomplete="list"
           aria-expanded={items.length > 0}
           aria-controls={listId}
           aria-activedescendant={items[active] ? `${listId}-${active}` : undefined}
           aria-label="Search titles and text"
           value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setActive(0);
-          }}
+          maxLength={LIMITS.searchQueryMax}
+          onChange={(event) => type(event.target.value)}
           onKeyDown={onKeyDown}
-          placeholder="Search titles and text in your workspaces"
+          placeholder="Search titles and text"
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          enterKeyHint="go"
           className="h-12 w-full rounded-md border border-rule-strong bg-sheet pl-10 pr-3 text-base placeholder:text-graphite"
         />
       </div>
-      <p className="text-sm text-graphite" aria-live="polite">
-        {current.status === 'idle' && 'Type at least two characters.'}
-        {current.status === 'loading' && 'Searching…'}
-        {current.status === 'done' && current.offline && 'Offline: searching titles of documents saved on this device. '}
-        {current.status === 'done' && items.length === 0 && `No documents match “${text}”.`}
-        {current.status === 'error' && current.message}
+      <p className={`flex-none text-sm ${tall ? '' : 'min-h-[2lh] sm:min-h-[1lh]'} text-graphite [overflow-wrap:anywhere]`} role="status">
+        {!searchable
+          ? 'Type at least two characters to search all your workspaces.'
+          : !current && slow === question
+            ? 'Searching…'
+            : answer && (answer.failure ?? summary(answer, online))}
       </p>
-      <ul ref={list} id={listId} role="listbox" aria-label="Results" className="flex max-h-[50dvh] flex-col gap-1 overflow-y-auto">
+      {answer?.failure && current && (
+        <Button size="sm" className="self-start" onClick={() => setAttempt((count) => count + 1)}>
+          Try again
+        </Button>
+      )}
+      <ul
+        ref={list}
+        id={listId}
+        role="listbox"
+        aria-label="Results"
+        aria-busy={searchable && !current}
+        className="-mx-2 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain px-2 pb-1"
+      >
         {items.map((item, index) => (
           <li
             key={item.id}
@@ -113,12 +163,24 @@ function SearchPanel({ onClose, workspaceId }) {
             role="option"
             aria-selected={index === active}
             onClick={() => go(item)}
-            onMouseEnter={() => setActive(index)}
+            // Moving, not entering: a list scrolled by the arrow keys passes under a resting mouse.
+            onPointerMove={() => index !== active && setActive(index)}
             className={`cursor-pointer rounded-md px-3 py-2.5 ${index === active ? 'bg-carbon-wash outline-2 -outline-offset-2 outline-carbon' : ''}`}
           >
-            <p className="font-writing font-[620]">{item.title || 'Untitled'}</p>
-            {item.snippet && <p className="line-clamp-2 text-sm text-graphite">{item.snippet}</p>}
-            {item.workspaceName && <p className="text-xs font-semibold text-graphite">{item.workspaceName}</p>}
+            <p className="font-writing font-[620] [overflow-wrap:anywhere]">
+              {item.title ? <Marked text={item.title} query={answer.query} /> : <span className="text-graphite">Untitled</span>}
+            </p>
+            {item.snippet && (
+              <p className="line-clamp-2 text-sm text-graphite [overflow-wrap:anywhere]">
+                <Marked text={item.snippet} query={answer.query} />
+              </p>
+            )}
+            {/* Said only when it isn't the workspace you are in. */}
+            {item.workspaceId !== workspaceId && nameOf(item.workspaceId) && (
+              <p className="text-sm text-graphite">
+                In <span className="font-semibold">{nameOf(item.workspaceId)}</span>
+              </p>
+            )}
           </li>
         ))}
       </ul>

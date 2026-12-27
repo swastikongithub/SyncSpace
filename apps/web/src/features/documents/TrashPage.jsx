@@ -30,19 +30,18 @@ export function TrashPage() {
   const announce = useAnnounce();
   const page = useRef(null);
   const [purging, setPurging] = useState(null); // the document the question is about
-  const [busy, setBusy] = useState(null); // the id of the document a request is out for
+  const [busy, setBusy] = useState(() => new Set()); // the ids of the documents a request is out for
   const list = trash.data;
   const failed = trash.status === 'error' && !list;
 
   /** Sends one request; the document leaves the list only once the server has agreed. */
   async function act(document, send, message) {
-    if (busy) return;
-    setBusy(document.id);
+    setBusy((ids) => new Set(ids).add(document.id));
     try {
       await send();
       const place = list.findIndex((item) => item.id === document.id);
       const next = list[place + 1] ?? list[place - 1];
-      setPurging(null);
+      setPurging((asked) => (asked?.id === document.id ? null : asked));
       setData(`docs:${workspaceId}:trash`, (items) => items?.filter((item) => item.id !== document.id));
       invalidate(`docs:${workspaceId}`);
       invalidate('workspace'); // the document counts
@@ -55,7 +54,7 @@ export function TrashPage() {
     } catch (error) {
       announce(error instanceof NetworkError ? 'The trash needs a connection. Nothing was changed.' : error.message, { urgent: true });
     } finally {
-      setBusy(null);
+      setBusy((ids) => new Set([...ids].filter((id) => id !== document.id)));
     }
   }
 
@@ -64,7 +63,7 @@ export function TrashPage() {
       <Link to={`/w/${workspaceId}`} className="inline-flex min-h-11 max-w-full items-center text-sm font-semibold text-carbon underline-offset-2 hover:underline sm:min-h-8">
         <bdi className="truncate">{workspace?.name ?? 'Workspace'}</bdi>
       </Link>
-      <h1 tabIndex={-1} className="text-2xl font-bold outline-none">
+      <h1 tabIndex={-1} className="text-2xl font-bold">
         Trash
       </h1>
       {list?.length === 0 ? (
@@ -103,9 +102,9 @@ export function TrashPage() {
                 <div className="flex flex-none flex-wrap gap-1">
                   <Button
                     size="sm"
-                    className="min-w-27 sm:min-w-27" // room for the busy mark, so its neighbour stays put
+                    className="min-w-27" // room for the busy mark, so its neighbour stays put
                     aria-describedby={`${document.id}-title`}
-                    busy={busy === document.id && !purging}
+                    busy={busy.has(document.id) && purging?.id !== document.id}
                     onClick={() => act(document, () => api.post(`/documents/${document.id}/untrash`), `Restored “${inSentence(document)}”.`)}
                   >
                     Restore
@@ -143,7 +142,7 @@ export function TrashPage() {
           <Button
             variant="danger"
             className="min-w-50"
-            busy={busy === purging?.id}
+            busy={busy.has(purging?.id)}
             onClick={() => act(purging, () => api.delete(`/documents/${purging.id}`), `Deleted “${inSentence(purging)}” permanently.`)}
           >
             Delete permanently

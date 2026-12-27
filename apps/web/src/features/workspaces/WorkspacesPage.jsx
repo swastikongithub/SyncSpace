@@ -52,7 +52,7 @@ function CreateWorkspaceForm({ autoFocus }) {
           {error instanceof NetworkError ? 'Creating a workspace needs a connection.' : error.message}
         </p>
       )}
-      <Button type="submit" variant="primary" busy={busy} className="self-start">
+      <Button type="submit" variant="primary" busy={busy} className="self-start max-[14rem]:h-auto max-[14rem]:min-h-11 max-[14rem]:whitespace-normal max-[14rem]:py-2">
         {busy ? 'Creating…' : 'Create workspace'}
       </Button>
     </form>
@@ -65,8 +65,8 @@ function WorkspaceStack({ workspaces }) {
       {workspaces.map((workspace) => (
         <Sheet key={workspace.id} id={workspace.id} className="flex items-baseline justify-between gap-4 px-4 sm:px-5">
           <div className="min-w-0">
-            <h2 dir="auto" className="truncate text-left font-writing text-lg font-[620] leading-6">
-              <Link to={`/w/${workspace.id}`} aria-describedby={`${workspace.id}-facts`} title={workspace.name} className={`group-hover:text-carbon ${COVERING_LINK}`}>
+            <h2 dir="auto" className="text-left font-writing text-lg font-[620] leading-6">
+              <Link to={`/w/${workspace.id}`} aria-describedby={`${workspace.id}-facts`} title={workspace.name} className={`block truncate group-hover:text-carbon ${COVERING_LINK}`}>
                 {workspace.name}
               </Link>
             </h2>

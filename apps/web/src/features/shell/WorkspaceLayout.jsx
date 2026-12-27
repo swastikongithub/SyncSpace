@@ -27,9 +27,9 @@ export function WorkspaceLayout() {
   // The scrollbar's place is kept, so the header stays still when a list grows past the window.
   useLayoutEffect(() => {
     const { style } = document.documentElement;
-    style.scrollbarGutter = 'stable';
+    style.overflowY = 'scroll';
     return () => {
-      style.scrollbarGutter = '';
+      style.overflowY = '';
     };
   }, []);
 

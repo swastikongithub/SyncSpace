@@ -55,8 +55,8 @@ const DocumentRow = memo(function DocumentRow({ workspaceId, document, meta, sta
     <Sheet id={id} state={state} className={ROW}>
       {/* Two lines: a title that needs both takes the place of the first words. */}
       <div className="h-12 overflow-hidden">
-        <h2 dir="auto" className={`line-clamp-2 text-left font-writing text-lg font-[620] leading-6 [overflow-wrap:anywhere] [text-wrap:wrap] ${state === 'absent' || !title ? 'text-graphite' : ''}`}>
-          <Link to={`/w/${workspaceId}/d/${id}`} aria-describedby={`${id}-facts`} title={title || undefined} className={`group-hover:text-carbon ${COVERING_LINK}`}>
+        <h2 dir="auto" className={`text-left font-writing text-lg font-[620] leading-6 [overflow-wrap:anywhere] [text-wrap:wrap] ${state === 'absent' || !title ? 'text-graphite' : ''}`}>
+          <Link to={`/w/${workspaceId}/d/${id}`} aria-describedby={`${id}-facts`} title={title || undefined} className={`line-clamp-2 group-hover:text-carbon ${COVERING_LINK}`}>
             {title || 'Untitled'}
           </Link>
         </h2>
@@ -197,7 +197,7 @@ const savedAtText = (time) => (sameDay(time, Date.now()) ? clockTime(time) : sho
 
 export function WorkspaceHome() {
   const { workspaceId } = useParams();
-  const { workspace, role } = useWorkspaceContext();
+  const { workspace, role, fromDevice } = useWorkspaceContext();
   const documents = useDocuments(workspaceId);
   const online = useOnline();
   useRetryOnline(documents);
@@ -249,7 +249,7 @@ export function WorkspaceHome() {
           <Notice tone="error" role="alert" title="The documents couldn’t be loaded" action={<Button onClick={documents.reload}>Try again</Button>}>
             {documents.error.message}
           </Notice>
-        ) : count === 0 ? (
+        ) : count === 0 && (list || !fromDevice) ? (
           <div className="rounded-sheet bg-sheet px-5 py-6 shadow-sheet sm:px-6">
             <h2 className="text-lg font-bold">No documents yet</h2>
             <p className="mt-1 max-w-prose text-graphite">

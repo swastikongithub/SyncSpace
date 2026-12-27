@@ -2,7 +2,8 @@
 // must fit (`width` by `height`, in scene units, around x and z), so the words stay as large as the
 // stage allows at any shape. `wide` is the stage beside the text; `narrow` is the band on a phone,
 // which shows the top of the page, where the writing is.
-const DEG = Math.PI / 180;
+import { DEG, lensFor, planeTransform } from './lens.js';
+
 
 const VIEWS = {
   wide: {
@@ -45,25 +46,10 @@ export function aim(camera, size, view) {
   camera.lookAt(view.x, 0, view.z);
 }
 
-/**
- * The same view for the still drawing: the CSS transform that puts the table, drawn flat with its
- * middle at the stage's and `unit` pixels to a scene unit, where the 3D camera sees it.
- */
+/** The same view for the still drawing, whose table is drawn flat, `unit` pixels to a scene unit. */
 export function tableTransform(size, view, unit) {
-  const [cx, cy, cz] = standFor(size, view);
-  const away = Math.hypot(view.x - cx, cy, view.z - cz);
-  const [fx, fy, fz] = [(view.x - cx) / away, -cy / away, (view.z - cz) / away]; // forward
-  const across = Math.hypot(fx, fz);
-  const [rx, rz] = [-fz / across, fx / across]; // right; it is level
-  const [ux, uy, uz] = [-rz * fy, rz * fx - rx * fz, rx * fy]; // up
-  const focal = size.height / 2 / Math.tan((FOV * DEG) / 2);
-  const columns = [
-    [(focal * rx) / unit, (-focal * ux) / unit, 0, fx / unit],
-    [(focal * rz) / unit, (-focal * uz) / unit, 0, fz / unit],
-    [0, 0, 1, 0],
-    [-focal * (rx * cx + rz * cz), focal * (ux * cx + uy * cy + uz * cz), 0, -(fx * cx + fy * cy + fz * cz)],
-  ];
-  return `matrix3d(${columns.flat().map((n) => +n.toFixed(7)).join(',')})`;
+  const lens = lensFor(size, FOV, standFor(size, view), [view.x, 0, view.z]);
+  return planeTransform(lens, { origin: [0, 0, 0], across: [1, 0, 0], down: [0, 0, 1] }, unit);
 }
 
 /** A lifted sheet, seen from above, covers what a larger one lying further out would. */

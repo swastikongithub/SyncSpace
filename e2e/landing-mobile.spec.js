@@ -32,3 +32,34 @@ test('the landing page fits a phone, with the stage pinned above the story', asy
     expect(await overflow(page), `horizontal overflow at ${width}px`).toBe(0);
   }
 });
+
+test('on a phone the devices fit, the phone slides under a finger, and the page still scrolls', async ({ page }) => {
+  await page.goto('/?stage=poster');
+  const stage = page.locator('.ss-device-stage');
+  await stage.evaluate((element) => window.scrollTo(0, window.scrollY + element.getBoundingClientRect().top - 80));
+  const centre = (name) =>
+    stage.locator(`[data-face=${name}]`).evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    });
+  await expect(stage.getByText('Ana’s laptop')).toBeInViewport({ ratio: 0.99 });
+  await expect(stage.getByText('Ana’s phone')).toBeInViewport({ ratio: 0.99 });
+
+  const touch = await page.context().newCDPSession(page);
+  const swipe = async (from, [dx, dy]) => {
+    const at = (share) => [{ x: from.x + dx * share, y: from.y + dy * share }];
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
+    for (let step = 1; step <= 10; step += 1) {
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(step / 10) });
+      await page.waitForTimeout(16);
+    }
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  await swipe(await centre('phone'), [-70, 0]);
+  await expect(page.getByRole('button', { name: 'Take the phone offline' })).toBeVisible();
+
+  const before = await page.evaluate(() => window.scrollY);
+  await swipe(await centre('phone'), [0, -120]);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before + 60);
+  await expect(page.getByRole('button', { name: 'Take the phone offline' })).toBeVisible();
+});

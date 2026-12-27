@@ -57,7 +57,8 @@ function createSheet(spec, order, pixels) {
     shadow,
     uniforms,
     /** Puts the sheet where `pose` says. */
-    place({ x, z, turn, lift, visible = 1, scale = 1 }) {
+    place({ x, z, turn, lift: height, visible = 1, scale = 1 }) {
+      const lift = Math.max(0, height); // a spring may dip below the glass; paper does not
       // Copies in line lie flat on each other; drawing order, not height, says which is on top.
       holder.position.set(x, 0.001 + lift, z);
       holder.rotation.y = -turn * DEG;

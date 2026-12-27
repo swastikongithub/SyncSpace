@@ -55,9 +55,9 @@ One short paragraph each, and plain headings (one slogan is enough). Every sente
 | **WebGPU** | `three/LightTable.jsx`, `three/droplets.js` | Falls back to WebGL 2 by itself. The travelling ink is a compute shader of 12,288 droplets (6,144 on phones, 4,096 and 2,048 on WebGL 2) |
 | **GSAP** | `three/engine.js`, `table-story.js`, `ui/motion.js` | Moves every sheet, the camera, the ink's timing and the headline. ScrollTrigger says which chapter is being read. Scrolling is never taken over |
 | **Yjs** | `story.js`, `pages.js`, `lib/replica-network.js` | Loaded after the first paint |
-| **Spline** | `DevicesSection.jsx`, `SplineDesk.jsx` | Not in use yet; see §6 |
+| **three.js**, without React Three Fiber | `three/devices.js` | The laptop, server and phone (§6): 4 KiB on top of the three.js the table has already loaded |
 
-A still drawing in HTML (`StagePoster.jsx`) shows the same pages from the first paint, and stays when WebGPU and WebGL 2 are both missing, the renderer fails, or data saver is on. It tells the whole story too, with real text.
+A still drawing in HTML (`StagePoster.jsx`) shows the same pages from the first paint, seen through the same camera (`camera.js`), so the 3D table replaces it without anything moving. It stays when WebGPU and WebGL 2 are both missing, the renderer fails, or data saver is on. It tells the whole story too, with real text.
 
 **Cost control.** The 3D code (`assets/3d/`) and the story are separate downloads, requested after the page has painted. Frames are drawn only while something moves and the table is on screen. A keystroke redraws one page, not three, while your copy hides the others. The droplets are run once, unseen, in the first frame, because preparing their shaders took half a second on a slowed phone when it was left until they were needed.
 
@@ -75,41 +75,26 @@ The 3D code is 274 KiB of the total. Until its first frame, the still drawing sh
 
 - One `h1`, an `h2` per section, landmarks, and the app's skip link.
 - The table is a `figure` with a caption that says what it shows; the canvas is hidden from assistive technology, and every fact on it is in the text beside it. In the narrow band the caption is for screen readers only, because the words below say the same.
-- Dragging your copy has a button that does the same (*Lift my copy*). Touch always scrolls the page.
+- Dragging your copy, or the phone, has a button that does the same (*Lift my copy*, *Take the phone offline*). Touch always scrolls the page.
+- The devices are one picture with a text alternative; what changes is also said beside the button, in a live region.
 - Reduced motion, followed live: each chapter appears in its finished state, there are no droplets, and the headline stands still.
 - Nothing moves by itself for more than about five seconds, and only when a chapter comes into view.
 
-## 6. Spline
+## 6. The devices
 
-**Status: integration built and smoke-tested; no original scene.** Authoring a scene requires the Spline editor. In this environment:
+The section "The same page on a laptop and a phone" shows real pictures of the app on a laptop and a phone, with the server between them. They stand on a printed line, each behind its registration mark. The phone starts out of line: Ana added a line on it while it was offline, and the laptop does not have it.
 
-- `app.spline.design` redirected the connected Chrome to its sign-in page. Signing in, creating an account or granting Google sign-in on the owner's behalf was not appropriate.
-- Spline's official agent route (its MCP server) runs inside the Spline desktop app, which is not installed.
-- Spline's runtime and docs state there is no API that creates, saves or publishes a scene from code, and that `.splinecode` URLs cannot be derived. They must be copied from the editor's export panel.
+**What it shows.** *Reconnect the phone* sends the line itself, on a strip of paper in Ana's ink: over the server, whose tab takes the colour, then to the place on the laptop's page where it belongs. Only when the server has stored it does the phone say so and slide back onto its mark. A paper flag marks the line on each screen that has it. The words beside the button say how far the line has come, and stay true if the phone is cut off on the way: before the server has it, the line is only on the phone; after that but before the server confirms it, the page says exactly that. *Start again* goes back to the beginning.
 
-Embedding someone else's scene would not meet the brief, so none is embedded.
+The pictures are of the running app, with demo data, in the five states the scene needs. Rose is Ana's colour here as on the light table: tabs, strip, flags and the unsent mark.
 
-**Scene contract** (what the code expects from the scene):
+**Two ways to do it.** The button, and sliding the phone itself: it follows the hand one to one along its own way, gives more and more slowly past either end, and springs on at the speed it was let go. Half way, or a quick flick, is enough. Touch still scrolls the page up and down.
 
-- A designer-authored composition of a laptop, a phone and a server for the section "The same page on a laptop and a phone", lit and finished in Spline. It should differ in kind from the light table: modelled objects rather than procedural, data-driven graphics.
-- An object named **`Phone`** with a **mouseDown** event that plays an authored "offline" transition (for example, the phone lifts and its screen dims) and reverses on the next mouseDown. The page's "Take the phone offline" button triggers the same event with `emitEvent('mouseDown', 'Phone')`, and the page announces the state in text.
+**Where the button is.** On a computer it stands in the empty space over the phone, and the scene's height leaves room for the heading, so everything is on screen when *The app* in the menu is pressed. Elsewhere it comes before the scene. It keeps its place and width when its words change.
 
-**Smallest remaining action** (about 30 minutes for someone with a Spline account):
+**How it is drawn.** `device-scene.js` holds every size, place and state as plain numbers. Two drawings read them: `DeviceDrawing.jsx`, flat HTML faces put in place by `matrix3d`, there from the first paint; and `three/devices.js`, which fades in over it at exactly the same place once the section is near. A test checks that both see through the same camera. The 3D pictures are decoded off the page's own thread and the scene is prepared in small steps: on a phone slowed four times, its longest block fell from about 400–580 ms to 60–150 ms. Without WebGPU or WebGL 2, with data saver on, or if the 3D code fails to load, the HTML drawing stays and does everything the 3D one does. `device-motion.js` moves the numbers with GSAP; `device-view.js` draws at most once a frame, only after a change and only in view.
 
-1. Build the scene above in Spline and publish it: **Export → Code → React**. Copy the `scene.splinecode` URL.
-2. Build with `VITE_SPLINE_SCENE_URL=<that URL>` (or `docker build --build-arg VITE_SPLINE_SCENE_URL=...`).
-3. Run the server with `SPLINE_ORIGINS=https://prod.spline.design` (add `https://cdn.spline.design` if the scene uses WebAssembly features such as physics). The CSP stays strict otherwise. `'unsafe-eval'` is never needed: the runtime's one attempt at `eval` (msgpackr) is caught and falls back.
-
-Without a URL, no Spline code is built, and the section shows the screenshots.
-
-**Verified with Spline's documented example scene** (`react-spline` README; local only, never committed):
-
-- It loads, renders and pauses off screen.
-- The credit shows.
-- Only `prod.spline.design` is contacted.
-- With `SPLINE_ORIGINS` unset, the CSP blocks the fetch and the section falls back to the screenshots with one console warning.
-- With a scene configured, the precache stays at 19 entries, because Spline's chunks live in `assets/3d`.
-- The runtime bundles its own three.js, so the console warns about two three.js instances on the page. That is expected and harmless.
+**Why not Spline.** An earlier version of this page was ready to show a Spline scene. The owner chose three.js on 2026-12-27: serving a Spline scene from this site needs its Pro plan ($30 a month, or $25 paid yearly, when checked that day), the alternative loads it from Spline's own servers, and its runtime brings a second 3D engine of at least 278 KiB (gzip). The integration, its build setting and its exception in the security policy were removed.
 
 ## 7. Known limitations
 

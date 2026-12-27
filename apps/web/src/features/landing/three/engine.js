@@ -5,6 +5,7 @@ import gsap from 'gsap';
 import { Plane, Raycaster, Vector2, Vector3 } from 'three/webgpu';
 import { aim, viewFor } from '../camera.js';
 import { MOVE, pose, SHEET_IDS, SHEET_SPECS, TIMING, VERSION_IDS } from '../sheet-specs.js';
+import { springTo } from '../spring.js';
 import { blankPage } from '../stage-store.js';
 import { caretAt, rangeRects } from '../text-layout.js';
 import { createDroplets, FLOW } from './droplets.js';
@@ -22,11 +23,7 @@ const PROOF = (index) => ({ x: -0.72, z: -0.4 + index * 0.92, turn: [-2, 1.2][in
 
 const clamp = gsap.utils.clamp;
 const turnFor = (x) => clamp(-7, 7, x * 9);
-
-/** A sheet let go: a spring half a second long with a little bounce, which starts at the hand's speed. */
-const SPRING = { settled: 0.7, decay: 10, swing: 7.54, fastest: 4 };
-const sprung = (t, offset, speed) =>
-  Math.exp(-SPRING.decay * t) * (offset * Math.cos(SPRING.swing * t) + ((speed + SPRING.decay * offset) / SPRING.swing) * Math.sin(SPRING.swing * t));
+const FASTEST = 4; // scene units a second a sheet can be thrown at
 
 export class LightTableEngine {
   constructor(renderer, { narrow }) {
@@ -253,7 +250,7 @@ export class LightTableEngine {
     const { you } = this.poses;
     const to = { x: held(this.hit.x - this.drag.x, 0.6), z: held(this.hit.z - this.drag.z, 0.3) };
     for (const axis of ['x', 'z']) {
-      const speed = clamp(-SPRING.fastest, SPRING.fastest, (to[axis] - you[axis]) / Math.max(delta, 1 / 120));
+      const speed = clamp(-FASTEST, FASTEST, (to[axis] - you[axis]) / Math.max(delta, 1 / 120));
       this.drag.speed[axis] += (speed - this.drag.speed[axis]) * 0.5;
       you[axis] = to[axis];
     }
@@ -271,21 +268,8 @@ export class LightTableEngine {
       this.settle('you', to);
       return;
     }
-    const from = { ...you };
     you.bound = JSON.stringify(to);
-    you.released = 0;
-    gsap.to(you, {
-      released: SPRING.settled,
-      duration: SPRING.settled,
-      ease: 'none',
-      overwrite: true,
-      onUpdate: () => {
-        for (const key of Object.keys(to)) you[key] = to[key] + sprung(you.released, from[key] - to[key], speed[key] ?? 0);
-        you.lift = Math.max(0, you.lift);
-        this.requestFrame();
-      },
-      onComplete: () => Object.assign(you, to),
-    });
+    springTo(you, to, speed, this.requestFrame);
   }
 
   setPointer(x, y) {

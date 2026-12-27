@@ -101,10 +101,10 @@ export default defineConfig({
     sourcemap: true,
     rolldownOptions: {
       output: {
-        // Chunks of 3D code (three.js, React Three Fiber, the light table, Spline, the sign-in light)
+        // Chunks of 3D code (three.js, React Three Fiber, the light table, the devices, the sign-in light)
         // go to assets/3d, which the service worker leaves out of its precache.
         chunkFileNames: (chunk) =>
-          chunk.moduleIds.some((id) => /[\\/](three|@react-three|@splinetool|@shadergradient)[\\/]|[\\/]features[\\/]landing[\\/](three|SplineDesk)/.test(id))
+          chunk.moduleIds.some((id) => /[\\/](three|@react-three|@shadergradient)[\\/]|[\\/]features[\\/]landing[\\/]three/.test(id))
             ? 'assets/3d/[name]-[hash].js'
             : 'assets/[name]-[hash].js',
       },

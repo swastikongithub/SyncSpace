@@ -4,6 +4,7 @@
 import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { gsap, reducedMotion as prefersStill, useGSAP } from '../../ui/motion.js';
 import { StagePoster } from './StagePoster.jsx';
+import { initialTier } from './tier.js';
 
 const LightTable = lazy(() => import('./three/LightTable.jsx'));
 
@@ -15,31 +16,6 @@ const POSTER_REASONS = {
   'save-data': 'Data saver is on, so the 3D table has not been downloaded.',
   requested: 'The 3D table is turned off for this visit.',
 };
-
-function webgl2Available() {
-  try {
-    const canvas = document.createElement('canvas');
-    const context = canvas.getContext('webgl2');
-    context?.getExtension('WEBGL_lose_context')?.loseContext();
-    return Boolean(context);
-  } catch {
-    return false;
-  }
-}
-
-/**
- * The tier this visit should start with. `?stage=poster` and `?renderer=webgl` exist for
- * comparison and testing, as does `?stage-debug` (see onFrame).
- */
-function initialTier() {
-  const params = new URLSearchParams(window.location.search);
-  if (params.get('stage') === 'poster') return { tier: 'poster', reason: 'requested' };
-  if (navigator.connection?.saveData) return { tier: 'poster', reason: 'save-data' };
-  const forceWebGL = params.get('renderer') === 'webgl';
-  if (!forceWebGL && navigator.gpu) return { tier: '3d', forceWebGL: false };
-  if (webgl2Available()) return { tier: '3d', forceWebGL: true };
-  return { tier: 'poster', reason: 'unsupported' };
-}
 
 class RendererBoundary extends Component {
   state = { failed: false };
@@ -66,6 +42,7 @@ function useReducedMotion() {
 }
 
 /**
+ * `?stage-debug` adds why frames are being drawn (see onFrame).
  * @param {{ store: ReturnType<import('./stage-store.js').createStageStore>, label: string, children?: React.ReactNode }} props
  */
 export function StageFrame({ store, label, children }) {

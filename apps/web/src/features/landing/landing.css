@@ -374,44 +374,181 @@
   padding-block: 3rem 5rem;
 }
 .ss-app-lede {
-  max-width: 33rem;
+  max-width: 41rem;
   margin: 1rem 0 0;
   font-size: 1.125rem;
   line-height: 1.6;
 }
-.ss-shots {
-  display: grid;
-  gap: 1.5rem;
-  margin-top: 2rem;
+.ss-devices {
+  --stage: 29.5rem;
+  position: relative;
+  margin-top: 1rem;
 }
-.ss-shots img {
-  display: block;
-  height: auto;
-  border-radius: 3px;
-}
-[data-theme='light'] .ss-shot-dark,
-[data-theme='dark'] .ss-shot-light {
-  display: none !important;
-}
-/* On a phone the phone comes first, large enough to read, and the laptop is cropped to its page. */
-.ss-shot-phone {
-  order: -1;
-  width: min(100%, 22rem);
-}
-.ss-shot-phone img {
-  width: 100%;
-  box-shadow: var(--shadow-lifted);
-}
-.ss-shot-laptop {
+.ss-device-stage {
+  position: relative;
+  height: var(--stage);
+  margin-inline: calc(var(--landing-gutter) * -1);
   overflow: hidden;
-  aspect-ratio: 6 / 5;
-  border-radius: 3px;
-  box-shadow: var(--shadow-sheet);
+  /* The phone slides sideways; the page still scrolls under a finger. */
+  touch-action: pan-y;
+  user-select: none;
 }
-.ss-landing .ss-shot-laptop img {
-  width: 232%;
+.ss-device-stage[data-phone='over'] {
+  cursor: grab;
+}
+.ss-device-stage[data-phone='held'] {
+  cursor: grabbing;
+}
+.ss-device-drawing,
+.ss-device-canvas {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ss-device-drawing.is-covered,
+.ss-device-canvas {
+  visibility: hidden;
+}
+/* Each part is put in place by its transform (device-view.js), from the middle of the stage. */
+.ss-device-drawing [data-face] {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform-origin: 0 0;
+}
+.ss-device-glass {
+  background: #2a2638;
+}
+.ss-landing .ss-device-glass img {
+  position: absolute;
+  box-sizing: border-box;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   max-width: none;
-  margin-left: -47%;
+  padding: inherit;
+}
+.ss-device-body {
+  background: #f0edf7;
+  box-shadow: 0.4rem 0.5rem 1.1rem rgb(42 37 64 / 0.2);
+}
+/* The keyboard and the trackpad. */
+.ss-device-deck::before,
+.ss-device-deck::after {
+  content: '';
+  position: absolute;
+  border-radius: 2%;
+}
+.ss-device-deck::before {
+  inset: 9.5% 6.5% 48%;
+  background:
+    linear-gradient(90deg, #f0edf7 9%, transparent 0) 0 0 / calc(100% / 14) 100%,
+    linear-gradient(#f0edf7 10%, #dedae9 0) 0 0 / 100% 20%;
+}
+.ss-device-deck::after {
+  inset: 63.5% 33.7% 6%;
+  box-shadow: inset 0 0 0 2px rgb(42 37 64 / 0.14);
+}
+.ss-device-shelves {
+  background: repeating-linear-gradient(#cdc8dc 0 28.6%, #2a2638 28.6% 35.7%);
+}
+[data-theme='dark'] .ss-device-glass {
+  background: #2c2740;
+}
+[data-theme='dark'] .ss-device-body {
+  background: #575170;
+}
+[data-theme='dark'] .ss-device-deck::before {
+  background:
+    linear-gradient(90deg, #575170 9%, transparent 0) 0 0 / calc(100% / 14) 100%,
+    linear-gradient(#575170 10%, #3c374f 0) 0 0 / 100% 20%;
+}
+[data-theme='dark'] .ss-device-shelves {
+  background: repeating-linear-gradient(#453f5b 0 28.6%, #0d0b14 28.6% 35.7%);
+}
+.ss-device-tab {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 4px 4px 0 0;
+  color: #211d33;
+  font-weight: 650;
+  line-height: 1;
+}
+.ss-device-carrying {
+  position: absolute;
+  inset: 0;
+  background: #a42a4b;
+  opacity: 0;
+}
+.ss-device-printed {
+  color: var(--rule-strong);
+}
+.ss-device-line {
+  background: linear-gradient(var(--rule-strong) 0 0) center / 100% 2px no-repeat;
+}
+/* Ana's new line, on its way, and the flag beside it where it has arrived. */
+.ss-device-strip {
+  display: grid;
+  place-items: center;
+  border-radius: 2px;
+  background: #f8c9d3;
+  color: #a42a4b;
+  font-family: var(--font-writing);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  opacity: 0;
+}
+.ss-device-flag {
+  border-radius: 2px;
+  background: currentcolor;
+}
+@media (forced-colors: active) {
+  .ss-device-body,
+  .ss-device-glass,
+  .ss-device-shelves,
+  .ss-device-strip,
+  .ss-device-flag,
+  .ss-device-line {
+    border: 1px solid CanvasText;
+  }
+}
+/* The buttons come first and the main one keeps its width, so it stays under the pointer when the
+   words change. */
+.ss-device-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.ss-device-controls > :first-child {
+  min-width: 12.5rem;
+}
+.ss-device-controls p {
+  flex: 1 0 100%;
+  min-height: 3em; /* two lines, whichever sentence it is */
+  margin: 0.25rem 0 0;
+  font-size: 1.125rem;
+  line-height: 1.5;
+}
+@media (min-width: 36rem) {
+  .ss-device-controls p {
+    min-height: 0;
+  }
+}
+/* On a computer they stand in the space over the phone, so the scene and its button are seen together. */
+@media (min-width: 64rem) and (min-height: 40rem) {
+  .ss-device-controls {
+    position: absolute;
+    z-index: 1;
+    bottom: calc(100% - var(--stage) * 0.255);
+    left: calc(50% + var(--stage) * 0.24);
+    width: 24rem;
+  }
+  .ss-device-controls p {
+    min-height: 3em;
+  }
 }
 .ss-facts {
   max-width: 60rem;
@@ -432,31 +569,6 @@
 .ss-facts dd {
   margin: 0;
   line-height: 1.55;
-}
-
-.ss-devices-scene {
-  margin-top: 2.5rem;
-}
-.ss-spline-canvas {
-  height: clamp(22rem, 60vh, 38rem);
-  border-radius: 12px;
-  overflow: hidden;
-  background: var(--desk-raised);
-}
-.ss-spline-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1rem;
-  margin-top: 1rem;
-  color: var(--graphite);
-}
-.ss-spline-controls p {
-  margin: 0;
-}
-.ss-spline-credit {
-  margin-left: auto;
-  font-size: 0.85rem;
 }
 
 /* ---- The end --------------------------------------------------------------------------- */
@@ -507,28 +619,19 @@
     scroll-margin-top: 0;
   }
 }
+@media (min-width: 48rem) {
+  .ss-devices {
+    --stage: clamp(24rem, min(46vw, 100svh - 15rem), 42rem);
+  }
+}
+@media (max-height: 34rem) {
+  .ss-devices {
+    --stage: max(15rem, 70svh);
+  }
+}
 @media (min-width: 45rem) {
   .ss-landing {
     --landing-gutter: 2rem;
-  }
-  .ss-shots {
-    grid-template-columns: minmax(0, 1fr) 19.5%;
-    gap: 0;
-    align-items: start;
-  }
-  .ss-shot-laptop {
-    aspect-ratio: auto;
-  }
-  .ss-landing .ss-shot-laptop img {
-    width: 100%;
-    margin-left: 0;
-  }
-  /* The phone's copy has unsent changes, so it lies out of line with the laptop's. */
-  .ss-shot-phone {
-    order: 0;
-    width: 100%;
-    margin: 16% 0 0 -0.75rem;
-    rotate: 2deg;
   }
   .ss-facts > div {
     grid-template-columns: 11rem minmax(0, 1fr);

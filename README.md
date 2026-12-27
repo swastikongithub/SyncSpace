@@ -49,7 +49,7 @@ The landing page at `/` explains the idea on a **light table**: each copy of a d
 - **Nothing silently lost:** if a collaborator deleted a paragraph you edited offline, your pre-merge copy is saved to History and you are told.
 - **Search** across your workspaces (titles and text, scoped to your memberships). Offline, it searches the titles of documents on the device.
 - **Activity:** a short feed of meaningful events (joins, new documents, edit sessions, restores).
-- **Landing page:** at `/` for visitors without a session (signed-in people go straight to their workspace). A story told beside a 3D light table whose pages carry real words, a live demo that drives the table, screenshots of the app, and calls to action. See [docs/landing-page-design.md](docs/landing-page-design.md).
+- **Landing page:** at `/` for visitors without a session (signed-in people go straight to their workspace). A story told beside a 3D light table whose pages carry real words, a live demo that drives the table, a 3D laptop and phone showing real pictures of the app, and calls to action. See [docs/landing-page-design.md](docs/landing-page-design.md).
 
 ## Quick start
 
@@ -125,8 +125,6 @@ All are read by the backend (`apps/server/src/config.js`, validated at startup).
 | `MONGO_APP_USERNAME`, `MONGO_APP_PASSWORD`, `MONGO_APP_DB` | change-me | Compose: the backend's least-privilege account |
 | `MONGO_HOST_PORT`, `APP_HOST_PORT` | `27019`, `8088` | Compose: host ports (chosen to avoid a local mongod and common dev ports) |
 | `SEED_PASSWORD` | `syncspace-demo-2026` | Password for the seeded demo accounts |
-| `SPLINE_ORIGINS` | unset | Https origins a published Spline scene loads from (landing page). Unset: the CSP allows none. |
-| `VITE_SPLINE_SCENE_URL` | unset | **Build time** (web app): the Spline scene's `.splinecode` URL. Unset: no Spline code is built. Docker: `--build-arg`. |
 
 ## Architecture
 
@@ -210,16 +208,16 @@ The visual identity was derived from the product's core idea: every replica is a
 - [docs/design-reviews.md](docs/design-reviews.md): screenshot reviews of the built app and what changed
 - [docs/design-skills.md](docs/design-skills.md): how the design plugins and skills were installed and used
 - [ADR 0005](docs/adr/0005-advanced-graphics.md): Three.js, React Three Fiber, WebGPU and Spline were evaluated with a measured prototype. R3F would add 233 KB gzip (WebGL) or 422 KB gzip (WebGPU) for no user-visible gain, so the app's spatial ideas are built with CSS 3D transforms and SVG over real, selectable text.
-- [docs/landing-page-design.md](docs/landing-page-design.md) and [ADR 0007](docs/adr/0007-landing-page-graphics.md): the landing page is the exception. Its light table uses Three.js, React Three Fiber and WebGPU (TSL materials and a compute-shader droplet simulation), lazy-loaded and kept out of the app. The page includes a Spline integration that is ready but has no original scene yet: authoring needs a signed-in Spline account (the remaining step is described there).
+- [docs/landing-page-design.md](docs/landing-page-design.md) and [ADR 0007](docs/adr/0007-landing-page-graphics.md): the landing page is the exception. Its light table uses Three.js, React Three Fiber and WebGPU (TSL materials and a compute-shader droplet simulation), lazy-loaded and kept out of the app. A second scene in the same three.js shows the app on a laptop and a phone. Spline was dropped on 2026-12-27; the reasons are there too.
 
 ## Testing
 
 | Suite | Count | Runs against |
 |---|---|---|
-| Server: auth, rate limits, permissions, documents, collaboration, offline, history, convergence, CSP, precompressed static delivery | 84 tests in 10 files | Real HTTP + WebSocket server, real MongoDB (in-memory or `TEST_MONGODB_URI`), the real sync engine |
-| Web: sync status wording, editor schema round-trips, link sanitising, the landing page's story and sheets | 50 | Node |
+| Server: auth, rate limits, permissions, documents, collaboration, offline, history, convergence, CSP, precompressed static delivery | 82 tests in 10 files | Real HTTP + WebSocket server, real MongoDB (in-memory or `TEST_MONGODB_URI`), the real sync engine |
+| Web: sync status wording, editor schema round-trips, link sanitising, the landing page's story, sheets and devices | 66 | Node |
 | Shared: protocol framing and roles | 7 | Node |
-| End-to-end (Playwright, Chromium desktop and Pixel 7) | 42 | Production build served by the API, service worker active |
+| End-to-end (Playwright, Chromium desktop and Pixel 7) | 57 | Production build served by the API, service worker active |
 
 Highlights:
 
@@ -282,7 +280,7 @@ Reconnect catch-up after missing 200 remote edits while holding 20 offline edits
 
 These are emulated network and CPU conditions on a fast machine; no physical phone was measured. Details are in [docs/landing-page-design.md](docs/landing-page-design.md#4-how-it-is-built).
 
-No user counts or production traffic figures exist: SyncSpace has not been publicly deployed (see below).
+No user counts or production traffic figures exist.
 
 ## Deployment
 
@@ -294,7 +292,7 @@ The Docker image runs anywhere containers run, for example Render, Fly.io, Railw
 4. Run **one instance**. Collaboration rooms, rate limits and metrics live in process memory (see limitations).
 5. Optionally seed demo data once with `SEED_ALLOW_PRODUCTION=true SEED_PASSWORD=… node apps/server/scripts/seed.js`.
 
-**Status:** not deployed. No hosting or Atlas credentials were available in this environment, so nothing is live and no deployed URL is claimed. The image was built, run with Compose and checked in a browser locally. CI builds it on every push.
+**Status:** live at [syncspace-xpt6.onrender.com](https://syncspace-xpt6.onrender.com/), on Render. The image was also built, run with Compose and checked in a browser locally. CI builds it on every push to `main`.
 
 ## Known limitations
 
@@ -313,7 +311,6 @@ The Docker image runs anywhere containers run, for example Render, Fly.io, Railw
 - **Intermittent test failure.** Before the shutdown and load hardening in commit `3ff3bb1`, the randomised whole-system convergence test failed 3 times in about 26 loaded suite runs. In each case every replica reported its edits stored, but one author's items were missing from the others. It has not reproduced in 55 full-suite runs since. The root cause was not confirmed; the test now prints room and replica diagnostics if it recurs.
 - Measurements are loopback only; no WAN or mobile-network figures exist yet. The landing-page figures use emulated slow-4G throttling, not a real network.
 - **Landing page:**
-  - The Spline section has no original scene yet. It shows real screenshots until a scene URL is configured.
   - The page is client-rendered (no prerendering).
   - It was verified in Chromium only (WebGPU, WebGL 2 and the HTML fallback), not in Firefox, Safari or on physical phones.
 

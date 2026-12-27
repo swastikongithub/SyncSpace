@@ -118,3 +118,52 @@ Verdict: blocked, then fixed.
 | 8 | Four two-beat slogans in a row; four equal columns; a shifting left edge | Moderate | One slogan, plain headings, a ruled list, one edge |
 | 9 | On phones the laptop picture was unreadable | Moderate | The phone's comes first at full width; the laptop's is cropped to its page |
 | 10 | In the dark theme the table was a white glare fading into smoke | Moderate | Dimmer glass and paper, and a short fade |
+
+## Review 5: motion on the light table, and the devices (2026-12-28)
+
+### Motion review of the light table
+
+**Method:** the code, and film of every movement, frame by frame. Verdict: blocked, then fixed.
+
+| Finding | Change |
+|---|---|
+| The travelling ink was drawn behind the paper it was meant to reach | It runs over the pages, and sinks in where it lands |
+| The camera lagged behind a lifted copy, which was cut off for about 0.3 s | Both share one timing |
+| The still drawing shrank by itself on load, then ghosted as the 3D table faded in | Both are seen through the same camera, and placed before the first paint |
+| A dragged copy drifted from the pointer, jumped when taken, and ignored how fast it was let go; the right button could take it | It is held at the point that was taken and springs on at the hand's speed; main button only |
+| Versions left as slowly as they came | 0.35 s |
+
+### The devices
+
+**Method:** two separate reviews of a frozen build (a design critique and technical audit, 18/28 and 14/20; an audit for generic habits and untrue copy), then slow connections, bad conditions, interruptions, and frame times on a phone slowed four times.
+
+| # | Finding | Severity | Change |
+|---|---|---|---|
+| 1 | The page said nothing was waiting when the server had the line but had not confirmed it | Critical | Three honest states, each with a test |
+| 2 | The button was below the fold when the section was opened from the menu | Serious | It stands over the phone; tests at three window sizes |
+| 3 | What travelled was an anonymous dash, and the new line on the laptop was easy to miss | Serious | The words themselves travel; a flag marks the line |
+| 4 | Nothing said that it had worked, and it played only once | Serious | The status reports each step; *Start again* |
+| 5 | The button moved 100 px sideways when pressed | Serious | It comes before the words and keeps its width |
+| 6 | Half a second's block when the 3D scene started on a slowed phone | Moderate | Pictures decoded off the page's thread; work split up |
+| 7 | Ana had three colours | Moderate | Rose throughout, with new pictures of the app |
+| 8 | Quick theme changes could leave the wrong pictures; one during loading was missed | Moderate | The last theme asked for wins; tested |
+| 9 | Loose claims about invitations, search and installing | Moderate | Checked against the code and rewritten |
+| 10 | Faint marks, a broken trackpad outline, a server without shape | Minor | Darker marks, a line at least a pixel wide, more shade |
+
+### Motion review of the devices
+
+**Method:** the code, and film of every movement. Verdict: blocked, then fixed.
+
+| Finding | Change |
+|---|---|
+| After the phone was pulled into line, its words left from where it had been | They leave from the phone, wherever it is |
+| The strip sank half into the laptop's screen as it arrived | It turns with the page and lies on it |
+| The laptop's flag flashed dark as it came and went | It is drawn after the screens |
+| Without 3D, the phone's screen dipped to dark between two pictures | The lower picture stays until it is covered |
+| The view went on leaning under a hand that had just taken the phone | It holds still while the phone is held |
+
+Kept: pressing the button with the keyboard still plays the scene, because the movement is the explanation.
+
+Not changed: sliding the phone has no hint on touch screens, because the button does the same; the scene's own paints are not design tokens, because nothing else uses them.
+
+Not tested: Firefox, Safari, physical phones, real screen readers.

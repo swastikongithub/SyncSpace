@@ -109,7 +109,7 @@
 .ss-table-page {
   position: absolute;
   inset: 0;
-  padding: 1.9rem 1.5rem;
+  padding: 1.35rem 1.5rem;
   border-radius: 3px;
   box-shadow: var(--shadow-sheet);
   font-size: 1rem;
@@ -134,6 +134,7 @@
 }
 .ss-table[data-mode='invite'] .ss-page-title {
   display: -webkit-box;
+  padding-bottom: 0.2em; /* the tails of letters, which clamping would cut */
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 1;

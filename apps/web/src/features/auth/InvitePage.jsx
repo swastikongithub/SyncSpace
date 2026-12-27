@@ -16,8 +16,8 @@ const MAY = {
   viewer: 'Read documents, without changing them',
 };
 
-/** True once `waiting` has lasted as long as an answer should take. */
-function useOverdue(waiting) {
+/** True once `waiting` has lasted as long as an answer should take, counted anew for each `attempt`. */
+function useOverdue(waiting, attempt = 0) {
   const [overdue, setOverdue] = useState(false);
   useEffect(() => {
     if (!waiting) return undefined;
@@ -26,7 +26,7 @@ function useOverdue(waiting) {
       clearTimeout(timer);
       setOverdue(false);
     };
-  }, [waiting]);
+  }, [waiting, attempt]);
   return waiting && overdue;
 }
 
@@ -54,7 +54,8 @@ export function InvitePage() {
   const auth = useAuth();
   const stage = useOutletContext();
   const preview = useResource(`invite:${token}`, () => api.get(`/invitations/${token}`).then((body) => body.invitation));
-  const slow = useOverdue(preview.status === 'loading' || preview.status === 'idle');
+  const [attempt, setAttempt] = useState(0);
+  const slow = useOverdue(preview.status === 'loading' || preview.status === 'idle', attempt);
   const checkingSlow = useOverdue(auth.status === 'checking');
   const invitation = preview.data;
   usePageTitle(invitation ? `Join ${invitation.workspaceName} on SyncSpace` : 'Invitation to SyncSpace');
@@ -81,7 +82,13 @@ export function InvitePage() {
           {unknown ? (
             <ButtonLink to="/">Go to SyncSpace</ButtonLink>
           ) : (
-            <Button variant="primary" onClick={preview.reload}>
+            <Button
+              variant="primary"
+              onClick={() => {
+                setAttempt((n) => n + 1);
+                void preview.reload();
+              }}
+            >
               Try again
             </Button>
           )}
@@ -195,11 +202,6 @@ function Invitation({ token, invitation, reload, deciding, stage }) {
         </div>
       </dl>
 
-      {error && (
-        <p role="alert" className="ss-sheet-problem">
-          {error}
-        </p>
-      )}
       {deciding ? (
         <div className="ss-sheet-room" aria-busy="true" />
       ) : mine ? (
@@ -226,6 +228,11 @@ function Invitation({ token, invitation, reload, deciding, stage }) {
           </Actions>
         </>
       )}
+      {error && (
+        <p role="alert" className="ss-sheet-problem">
+          {error}
+        </p>
+      )}
     </Slip>
   );
 }
@@ -240,11 +247,6 @@ function SwitchAccount({ invitation, next, state }) {
       <p>
         You’re signed in as {auth.user.email}. <strong>This invitation is for {invitation.email}.</strong>
       </p>
-      {failed && (
-        <p role="alert" className="ss-sheet-problem">
-          Signing out didn’t work. Try again.
-        </p>
-      )}
       <Actions>
         <Button
           variant="primary"
@@ -264,6 +266,11 @@ function SwitchAccount({ invitation, next, state }) {
           {busy ? 'Signing out…' : 'Sign out and switch account'}
         </Button>
       </Actions>
+      {failed && (
+        <p role="alert" className="ss-sheet-problem">
+          Signing out didn’t work. Try again.
+        </p>
+      )}
     </>
   );
 }

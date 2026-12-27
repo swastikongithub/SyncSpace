@@ -343,6 +343,10 @@ function AccountSheet({ mode, stage }) {
           />
         </div>
         <div data-part="send" className="ss-sheet-send">
+          <Button type="submit" variant="primary" busy={working} className="ss-auth-submit" data-phase={phase}>
+            {phase === 'busy' ? words.busy : phase === 'success' ? words.done : problem?.again ? 'Try again' : words.send}
+          </Button>
+          {/* Below the button, so an answer moves nothing anyone is about to press. */}
           {problem?.message && (
             <p role="alert" className="ss-sheet-problem">
               {problem.message}{' '}
@@ -358,9 +362,6 @@ function AccountSheet({ mode, stage }) {
               {offline}
             </p>
           )}
-          <Button type="submit" variant="primary" busy={working} className="ss-auth-submit" data-phase={phase}>
-            {phase === 'busy' ? words.busy : phase === 'success' ? words.done : problem?.again ? 'Try again' : words.send}
-          </Button>
         </div>
       </form>
 

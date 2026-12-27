@@ -48,17 +48,16 @@ export function LitTable({ stage }) {
       const settle = { ...pose, duration: still ? 0 : phase === 'success' ? TIME.register : DRIFT_S };
       if (jolted && !still) {
         // Out past where it rests, then back: from wherever it is now.
+        gsap.killTweensOf(copy.current);
         gsap.timeline({ defaults: { overwrite: 'auto' } })
           .to(copy.current, { xPercent: pose.xPercent * 1.5, yPercent: pose.yPercent * 1.5, rotation: pose.rotation * 1.5, duration: 0.12 })
           .to(copy.current, settle);
       } else {
-        gsap.killTweensOf(copy.current);
         gsap.to(copy.current, settle);
       }
     },
     { dependencies: [phase, progress, jolts] },
   );
-
 
   return (
     <figure className="ss-table" data-phase={phase} data-mode={mode}>

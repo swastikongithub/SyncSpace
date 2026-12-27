@@ -185,6 +185,28 @@ test.describe('the two tabs', () => {
     expect(Math.abs(seen.end - seen.start), 'it came back').toBeLessThan(1);
   });
 
+  test('can be used while they are still moving', async ({ page }) => {
+    const who = person('Hasty');
+    await page.goto('/signin');
+    await page.evaluate(({ email: address, password: secret, name }) => {
+      const type = (field, value) => {
+        const input = document.querySelector(`[name="${field}"]`);
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      };
+      window.dispatchEvent(new PointerEvent('pointerdown'));
+      document.querySelector('.ss-sheet-tab:not([aria-current])').click();
+      // One frame for the page to change, then everything within the movement's 240 ms.
+      requestAnimationFrame(() => {
+        type('name', name);
+        type('email', address);
+        type('password', secret);
+        requestAnimationFrame(() => document.querySelector('.ss-auth-submit').click());
+      });
+    }, who);
+    await page.waitForURL(/\/w(\/|$)/);
+  });
+
   test('change at once from the keyboard', async ({ page }) => {
     await page.goto('/signin');
     await account(page).getByRole('link', { name: 'Create account' }).focus();
@@ -311,8 +333,11 @@ test.describe('answers', () => {
     const who = await existingAccount(request, 'Wrong');
     await page.goto('/signin');
     await fillIn(page, { ...who, password: 'not the right passphrase' });
+    const top = () => page.locator('.ss-auth-submit').evaluate((button) => button.getBoundingClientRect().top);
+    const before = await top();
     await page.getByRole('button', { name: 'Sign in' }).click();
     await expect(page.getByRole('alert')).toHaveText('That email and password do not match an account.');
+    expect(await top(), 'the button is where it was').toBe(before);
     await expect(table(page)).toHaveAttribute('data-phase', 'error');
     await expect(password(page)).toHaveValue('not the right passphrase');
   });
@@ -402,6 +427,37 @@ test.describe('answers', () => {
     await page.goto('/signin');
     await expect(page.getByText('Your session ended.')).toBeVisible();
     await expect(email(page)).toHaveValue(who.email);
+  });
+
+  test('an old answer about the session never undoes a new sign-in', async ({ page, request }) => {
+    const who = await existingAccount(request, 'Quick');
+    let answer;
+    let first = true;
+    await page.route('**/api/auth/session', async (route) => {
+      if (!first) return route.continue();
+      first = false;
+      await new Promise((resolve) => (answer = resolve));
+      return route.fulfill(error('unauthenticated', 401));
+    });
+    await page.goto('/signin');
+    await fillIn(page, who);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.waitForURL(/\/w(\/|$)/);
+    answer();
+    await page.waitForTimeout(500);
+    await expect(page).toHaveURL(/\/w(\/|$)/);
+    await expect(page.getByLabel('Workspace name')).toBeVisible();
+  });
+
+  test('says the server has ended a session only when it has', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('syncspace:pending-sign-out', 'true'));
+    await page.route('**/api/auth/logout', (route) => route.fulfill(error('internal_error', 500)));
+    await page.goto('/signin');
+    await page.waitForLoadState('networkidle');
+    await expect(page.getByText(/the server hasn’t ended your session yet/)).toBeVisible();
+    await page.unroute('**/api/auth/logout');
+    await page.reload();
+    await expect(page.getByText('The server has ended your session too.')).toBeVisible();
   });
 
   test('with reduced motion the app opens without waiting for the table', async ({ page, request }) => {

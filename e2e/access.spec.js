@@ -126,12 +126,17 @@ test('an invitation for another account offers to switch to it', async ({ page }
 });
 
 test('an invitation nobody answers for can be asked for again', async ({ page }) => {
-  await page.route('**/api/invitations/*', () => {});
+  let answering = false;
+  await page.route('**/api/invitations/*', (route) =>
+    answering ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(preview()) }) : undefined,
+  );
   await page.goto('/invite/silent-token');
   await expect(page.getByRole('heading', { name: 'Opening your invitation…' })).toBeVisible();
   await expect(page.getByText('SyncSpace hasn’t answered yet.')).toBeVisible({ timeout: 15_000 });
-  await page.unroute('**/api/invitations/*');
-  await invitationSays(page, 200, preview());
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('heading', { name: 'Opening your invitation…' })).toBeVisible();
+  await expect(page.getByText('SyncSpace hasn’t answered yet.')).toBeVisible({ timeout: 15_000 });
+  answering = true;
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByRole('heading', { name: 'Join Thermodynamics study group' })).toBeVisible();
 });

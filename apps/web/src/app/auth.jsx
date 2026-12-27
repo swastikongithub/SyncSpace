@@ -19,30 +19,41 @@ export function AuthProvider({ children }) {
     return { status: 'checking', user: serverSignOutPending ? null : deviceMemory.lastUser(), serverSignOutPending };
   });
   const checking = useRef(null);
+  const signIns = useRef(0);
 
   const verify = useCallback(() => {
     checking.current ??= (async () => {
       const signingOut = deviceMemory.pendingSignOut();
+      let signedOut = false;
+      // An answer that comes after someone has signed in is about the session before theirs.
+      const before = signIns.current;
+      const settle = (next) => before === signIns.current && setState(next);
       try {
         if (signingOut) {
           // A sign-out made while offline: end the server session now that we can.
           await api.post('/auth/logout');
           deviceMemory.setPendingSignOut(false);
+          signedOut = true;
         }
         const { user } = await api.get('/auth/session');
-        deviceMemory.setLastUser(user);
-        setState({ status: 'signed-in', user });
+        if (before === signIns.current) deviceMemory.setLastUser(user);
+        settle({ status: 'signed-in', user });
       } catch (error) {
         if (error instanceof NetworkError) {
           const serverSignOutPending = deviceMemory.pendingSignOut();
           const last = serverSignOutPending ? null : deviceMemory.lastUser();
-          setState(last ? { status: 'offline', user: last } : { status: 'signed-out', user: null, offline: true, serverSignOutPending });
+          settle(last ? { status: 'offline', user: last } : { status: 'signed-out', user: null, offline: true, serverSignOutPending });
         } else {
-          if (deviceMemory.pendingSignOut()) deviceMemory.setPendingSignOut(false);
           // Signing out forgets the last user, so if there is one their session ended by itself
           // (the browser drops an expired cookie, and the server then sees no session at all).
           const last = deviceMemory.lastUser();
-          setState({ status: 'signed-out', user: null, endedFor: error?.status === 401 ? last : null, serverSignOutDone: signingOut });
+          settle({
+            status: 'signed-out',
+            user: null,
+            endedFor: error?.status === 401 ? last : null,
+            serverSignOutPending: signingOut && !signedOut,
+            serverSignOutDone: signedOut,
+          });
         }
       } finally {
         checking.current = null;
@@ -56,7 +67,7 @@ export function AuthProvider({ children }) {
   }, [verify]);
 
   // Coming back online is the moment to confirm an offline session is still valid.
-  // So is it to end one that was signed out of while offline.
+  // It is also the moment to end one that was signed out of while offline.
   const onOnline = useEffectEvent(() => {
     if (state.status === 'offline' || (state.status === 'signed-out' && (state.offline || state.serverSignOutPending))) void verify();
   });
@@ -84,6 +95,7 @@ export function AuthProvider({ children }) {
     // Ending an earlier session clears the cookie: not after this one has been set.
     if (deviceMemory.pendingSignOut()) await checking.current;
     const { user } = await api.post('/auth/login', { email, password }, { signal });
+    signIns.current += 1;
     await beforeCommit?.();
     deviceMemory.setPendingSignOut(false);
     deviceMemory.setLastUser(user);
@@ -95,6 +107,7 @@ export function AuthProvider({ children }) {
   const register = useCallback(async ({ name, email, password }, { beforeCommit, signal } = {}) => {
     if (deviceMemory.pendingSignOut()) await checking.current;
     const { user } = await api.post('/auth/register', { name, email, password }, { signal });
+    signIns.current += 1;
     await beforeCommit?.();
     deviceMemory.setPendingSignOut(false);
     deviceMemory.setLastUser(user);

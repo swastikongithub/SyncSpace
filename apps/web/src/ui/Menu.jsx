@@ -39,7 +39,7 @@ export function Menu({ trigger, items, align = 'end', side = 'bottom', label }) 
     };
     document.addEventListener('pointerdown', onPointer);
     const items = list.current;
-    (items?.querySelector('[aria-checked="true"][data-lead]') ?? [...(items?.querySelectorAll('[role^="menuitem"]') ?? [])].find((item) => item.offsetParent))?.focus();
+    (items?.querySelector('[aria-checked="true"][data-lead], [aria-current="true"]') ?? [...(items?.querySelectorAll('[role^="menuitem"]') ?? [])].find((item) => item.offsetParent))?.focus();
     return () => document.removeEventListener('pointerdown', onPointer);
   }, [open]);
 

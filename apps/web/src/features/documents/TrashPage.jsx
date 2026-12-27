@@ -103,6 +103,7 @@ export function TrashPage() {
                 <div className="flex flex-none flex-wrap gap-1">
                   <Button
                     size="sm"
+                    className="min-w-27 sm:min-w-27" // room for the busy mark, so its neighbour stays put
                     aria-describedby={`${document.id}-title`}
                     busy={busy === document.id && !purging}
                     onClick={() => act(document, () => api.post(`/documents/${document.id}/untrash`), `Restored “${inSentence(document)}”.`)}
@@ -141,6 +142,7 @@ export function TrashPage() {
           </Button>
           <Button
             variant="danger"
+            className="min-w-50"
             busy={busy === purging?.id}
             onClick={() => act(purging, () => api.delete(`/documents/${purging.id}`), `Deleted “${inSentence(purging)}” permanently.`)}
           >

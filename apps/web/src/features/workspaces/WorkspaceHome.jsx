@@ -126,10 +126,10 @@ function ActivityFeed({ workspaceId }) {
     <ol className="flex flex-col gap-3">
       {activity.data.slice(0, 12).map((entry) => (
         <li key={entry.id} className="text-sm leading-snug">
-          <span className="line-clamp-3">
+          <p className="line-clamp-3">
             <ActivitySentence entry={entry} workspaceId={workspaceId} />
-          </span>
-          <span className="block text-graphite">{timeAgo(entry.data?.lastAt ?? entry.createdAt)}</span>
+          </p>
+          <p className="text-graphite">{timeAgo(entry.data?.lastAt ?? entry.createdAt)}</p>
         </li>
       ))}
     </ol>
@@ -161,7 +161,7 @@ function People({ workspace, role }) {
           ))}
         </ul>
       )}
-      <Link to={`/w/${workspace.id}/members`} className="mt-3 inline-block text-sm font-semibold text-carbon underline-offset-2 hover:underline">
+      <Link to={`/w/${workspace.id}/members`} className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-carbon underline-offset-2 hover:underline sm:mt-2 sm:min-h-8">
         {can(role, 'members.manage') ? 'Invite and manage people' : count > PEOPLE_SHOWN ? `See all ${count} people` : 'See everyone'}
       </Link>
     </section>
@@ -273,7 +273,7 @@ export function WorkspaceHome() {
         )}
       </section>
 
-      <aside className="flex min-w-0 flex-col gap-8">
+      <aside className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-8 sm:max-lg:grid-cols-[repeat(2,minmax(0,1fr))] sm:max-lg:gap-12">
         <People workspace={workspace} role={role} />
         <section aria-labelledby="activity-heading">
           <h2 id="activity-heading" className="mb-3 text-sm font-bold text-graphite">

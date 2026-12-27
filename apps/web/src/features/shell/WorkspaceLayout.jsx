@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import { Outlet, useMatch, useOutletContext, useParams } from 'react-router';
 import { useAuth } from '../../app/auth.jsx';
 import { DeskMessage } from '../../app/RootLayout.jsx';
@@ -23,6 +23,15 @@ export function WorkspaceLayout() {
   useEffect(() => {
     if (workspace.data && user) deviceMemory.setLastWorkspace(user.id, workspaceId);
   }, [workspace.data, user, workspaceId]);
+
+  // The scrollbar's place is kept, so the header stays still when a list grows past the window.
+  useLayoutEffect(() => {
+    const { style } = document.documentElement;
+    style.scrollbarGutter = 'stable';
+    return () => {
+      style.scrollbarGutter = '';
+    };
+  }, []);
 
   if (workspace.status === 'error' && !workspace.data) {
     const missing = workspace.error instanceof ApiError && workspace.error.status === 404;
@@ -60,7 +69,8 @@ export function WorkspaceLayout() {
       <AppHeader workspace={workspace.data} inDocument={Boolean(inDocument)} />
       <div className="flex min-h-0 flex-1">
         {inDocument && <DocumentTray workspaceId={workspaceId} role={context.role} activeId={inDocument.params.docId} />}
-        <div className="min-w-0 flex-1">
+        {/* "Skip to content" stops below the header, which stays on top. */}
+        <div className="min-w-0 flex-1 [&_main]:scroll-mt-14">
           <Outlet context={context} />
         </div>
       </div>

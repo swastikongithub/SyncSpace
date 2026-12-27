@@ -115,7 +115,7 @@ export function WorkspacesPage() {
       </header>
       <main id="main" className="mx-auto flex max-w-2xl flex-col gap-10 px-4 pb-10 pt-6">
         {(first || creating) && (
-          <section aria-labelledby="new-workspace" className="rounded-sheet bg-sheet px-5 py-6 shadow-sheet sm:px-8 sm:py-7">
+          <section aria-labelledby="new-workspace" className="rounded-sheet bg-sheet px-4 py-5 shadow-sheet sm:px-8 sm:py-7">
             <h1 id="new-workspace" className="text-2xl font-bold">
               {first ? 'Start a workspace' : 'New workspace'}
             </h1>

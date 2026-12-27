@@ -49,7 +49,7 @@ const SURFACE = {
 /** One sheet. Whatever it says, it is as tall as the others, so its place can be kept while it loads. */
 export function Sheet({ id, state = 'lying', children, className = '', ...props }) {
   return (
-    <li className={`group relative -mt-1 rounded-t-sheet first:mt-0 last:rounded-b-sheet ${state === 'slipped' ? 'z-10 bg-desk-raised shadow-[0_0_0_1px_var(--rule-strong)]' : ''}`} {...props}>
+    <li className={`group relative -mt-1 rounded-t-sheet first:mt-0 last:rounded-b-sheet has-[:focus-visible]:z-10 ${state === 'slipped' ? 'z-10 bg-desk-raised shadow-[0_0_0_1px_var(--rule-strong)]' : ''}`} {...props}>
       <div data-sheet={id} className={`relative rounded-t-sheet pb-4.5 pt-3.5 group-last:rounded-b-sheet ${SURFACE[state]} ${className}`}>
         {children}
       </div>

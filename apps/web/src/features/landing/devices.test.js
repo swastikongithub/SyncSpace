@@ -86,23 +86,28 @@ describe('what the devices do', () => {
       at += seconds;
       gsap.updateRoot(t0 + at);
     };
+    // To a moment in the story, not to a time: how late GSAP starts depends on the computer.
+    const until = (reached) => {
+      for (let step = 0; step < 1000 && !reached(motion.now()); step += 1) wait(0.01);
+      expect(reached(motion.now())).toBe(true);
+    };
     gsap.ticker.sleep();
     gsap.updateRoot(t0);
     const onStored = vi.fn();
     const go = (online, line, held = false) => motion.follow({ online, line }, { held, onStored });
-    return { motion, wait, go, onStored };
+    return { motion, wait, until, go, onStored };
   };
 
   it('sends the phone’s line to the server, then the laptop, and only then calls it stored', () => {
-    const { motion, wait, go, onStored } = start();
+    const { motion, wait, until, go, onStored } = start();
     expect(motion.now()).toEqual(OPENING);
     go(true, 'phone');
-    wait(0.8);
-    expect(motion.now()).toMatchObject({ waiting: 1, stored: 0, slip: 1, carrying: 1, words: 1, arrived: 0 });
-    wait(0.78);
-    expect(motion.now()).toMatchObject({ words: 2, waiting: 1, slip: 1 });
+    until(({ words }) => words === 1);
+    expect(motion.now()).toMatchObject({ waiting: 1, stored: 0, slip: 1, arrived: 0 });
+    until(({ words }) => words === 2);
+    expect(motion.now()).toMatchObject({ waiting: 1, stored: 0, slip: 1, carrying: 1 });
     expect(onStored).not.toHaveBeenCalled();
-    wait(1.5);
+    wait(2);
     expect(onStored).toHaveBeenCalledOnce();
     expect(motion.now()).toMatchObject({ slip: 0, waiting: 0, stored: 1, offline: 0, arrived: 1, paper: 0, carrying: 0 });
   });
@@ -119,10 +124,9 @@ describe('what the devices do', () => {
   });
 
   it('lets the laptop have the line, but not the phone know it, if cut off after that', () => {
-    const { motion, wait, go, onStored } = start();
+    const { motion, wait, until, go, onStored } = start();
     go(true, 'phone');
-    wait(1);
-    expect(motion.passed()).toBe(true);
+    until(() => motion.passed());
     go(false, 'server');
     wait(3);
     expect(motion.now()).toMatchObject({ slip: 1, waiting: 1, arrived: 1, paper: 0, carrying: 0 });
@@ -135,11 +139,10 @@ describe('what the devices do', () => {
   });
 
   it('can be turned round at any moment without a jump, and can start again', () => {
-    const { motion, wait, go } = start();
+    const { motion, wait, until, go } = start();
     go(true, 'phone');
-    wait(1.8);
+    until(({ slip }) => slip < 0.8);
     const { slip } = motion.now();
-    expect(slip).toBeLessThan(1);
     go(false, 'stored');
     expect(motion.now().slip).toBe(slip);
     wait(1);

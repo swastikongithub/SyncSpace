@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Button } from '../ui/Button.jsx';
+import { SteadyLabel } from '../ui/SteadyLabel.jsx';
 
 /**
  * Registers the service worker (production builds only) and offers — never forces — a reload
@@ -7,6 +8,7 @@ import { Button } from '../ui/Button.jsx';
  */
 export function UpdatePrompt() {
   const [update, setUpdate] = useState(null);
+  const [reloading, setReloading] = useState(false);
 
   useEffect(() => {
     if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
@@ -24,14 +26,25 @@ export function UpdatePrompt() {
 
   if (!update) return null;
   return (
-    <div role="status" className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 flex flex-wrap items-center gap-3 rounded-lg bg-sheet p-3 pl-4 shadow-lifted sm:left-auto sm:flex-nowrap">
-      <p className="flex-1">A new version of SyncSpace is ready.</p>
-      <Button size="sm" variant="primary" onClick={() => update(true)}>
-        Reload
-      </Button>
-      <Button size="sm" variant="quiet" onClick={() => setUpdate(null)}>
-        Later
-      </Button>
+    <div role="status" className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 rounded-lg bg-sheet py-1.5 pl-4 pr-1.5 text-ink shadow-lifted">
+      <p className="flex-1 basis-52 leading-snug">A new version of SyncSpace is ready.</p>
+      <div className="flex gap-1">
+        <Button size="sm" variant="quiet" onClick={() => setUpdate(null)}>
+          Later
+        </Button>
+        <Button
+          size="sm"
+          variant="primary"
+          aria-disabled={reloading || undefined}
+          onClick={() => {
+            if (reloading) return;
+            setReloading(true);
+            void update(true);
+          }}
+        >
+          <SteadyLabel show={reloading ? 'busy' : 'reload'} labels={{ reload: 'Reload', busy: 'Reloading…' }} />
+        </Button>
+      </div>
     </div>
   );
 }

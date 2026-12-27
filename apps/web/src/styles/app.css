@@ -426,6 +426,11 @@
   background: rgb(var(--scrim-ink) / calc(0.45 * var(--scrim, 1)));
 }
 
+/* A standing note at the bottom (session ended, new version) never hides the end of the page. */
+body:has(.ss-notes > [role='status']) {
+  padding-bottom: 5rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

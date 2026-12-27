@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { LIMITS } from '@syncspace/shared';
 import { CloseCode } from '@syncspace/shared/protocol';
+import { searchPattern } from '@syncspace/shared/search';
 import { requireAuth } from '../auth/middleware.js';
 import { writeTitle } from '../collab/ydoc.js';
 import { conflict } from '../http/errors.js';
@@ -10,6 +11,7 @@ import { peopleById } from '../users/lookup.js';
 import { authorizeDocument, authorizeWorkspace, userWorkspaceIds } from '../workspaces/access.js';
 import { Workspace } from '../workspaces/models.js';
 import { Document, documentSummary } from './model.js';
+import { snippetAround } from './snippet.js';
 
 const titleSchema = z.string().trim().max(LIMITS.documentTitleMax, `Keep titles under ${LIMITS.documentTitleMax} characters.`);
 const createSchema = z.object({ title: titleSchema.optional().default('') });
@@ -149,19 +151,6 @@ export function documentRoutes(ctx) {
   return router;
 }
 
-function escapeRegExp(text) {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-function snippetAround(text, query) {
-  const index = text.toLowerCase().indexOf(query.toLowerCase());
-  if (index < 0) return null;
-  const start = Math.max(0, index - 70);
-  const end = Math.min(text.length, index + query.length + 90);
-  const slice = text.slice(start, end).replace(/\s+/g, ' ');
-  return `${start > 0 ? '…' : ''}${slice}${end < text.length ? '…' : ''}`;
-}
-
 /** /api/search — documents in every workspace the user belongs to (and only those). */
 export function searchRoutes() {
   const router = Router();
@@ -172,7 +161,7 @@ export function searchRoutes() {
     let workspaceIds = await userWorkspaceIds(req.auth.user._id);
     if (workspaceId) workspaceIds = workspaceIds.filter((id) => String(id) === workspaceId.toLowerCase());
     if (workspaceIds.length === 0) return res.json({ results: [] });
-    const pattern = new RegExp(escapeRegExp(q), 'i');
+    const pattern = searchPattern(q);
     const documents = await Document.find(
       { workspaceId: { $in: workspaceIds }, deletedAt: null, $or: [{ title: pattern }, { contentText: pattern }] },
       { title: 1, workspaceId: 1, excerpt: 1, contentText: 1, lastEditedAt: 1 },

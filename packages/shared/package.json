@@ -8,7 +8,8 @@
     "./roles": "./src/roles.js",
     "./protocol": "./src/protocol.js",
     "./limits": "./src/limits.js",
-    "./plies": "./src/plies.js"
+    "./plies": "./src/plies.js",
+    "./search": "./src/search.js"
   },
   "scripts": {
     "test": "vitest run"

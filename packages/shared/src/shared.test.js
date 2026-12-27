@@ -12,6 +12,7 @@ import {
   encodeSyncStep2,
   encodeUpdate,
   MessageType,
+  matchRanges,
   PLY_KEYS,
   plyForSeed,
   ProtocolError,
@@ -81,5 +82,29 @@ describe('plies', () => {
   it('assigns a stable ply from the palette', () => {
     expect(PLY_KEYS).toContain(plyForSeed('64f0c2'));
     expect(plyForSeed('abc')).toBe(plyForSeed('abc'));
+  });
+});
+
+describe('search', () => {
+  const marked = (text, query) => matchRanges(text, query).map(([start, end]) => text.slice(start, end));
+
+  it('matches any case and every occurrence, but not other accents', () => {
+    expect(marked('Heat, heat and WHEAT', 'heat')).toEqual(['Heat', 'heat', 'HEAT']);
+    expect(marked('Résumé, RÉSUMÉ, resume', 'résumé')).toEqual(['Résumé', 'RÉSUMÉ']);
+  });
+
+  it('treats several words as a phrase, across any spaces or line breaks', () => {
+    expect(marked('heat\nflow, heat  flow, heat in flow', ' heat  flow ')).toEqual(['heat\nflow', 'heat  flow']);
+  });
+
+  it('takes every character literally', () => {
+    expect(marked('a.b (c) [d] a-b $5 \\ axb', 'a.b')).toEqual(['a.b']);
+    for (const text of ['(c)', '[d]', 'a-b', '$5', '\\', '^{}|?*+/']) expect(marked(`x ${text} y`, text)).toEqual([text]);
+  });
+
+  it('finds nothing for an empty search or text', () => {
+    expect(matchRanges('anything', '  ')).toEqual([]);
+    expect(matchRanges('', 'a')).toEqual([]);
+    expect(matchRanges(undefined, 'a')).toEqual([]);
   });
 });

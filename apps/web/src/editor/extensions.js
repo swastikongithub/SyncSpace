@@ -75,11 +75,8 @@ export function buildExtensions({ session, user, renderCaret }) {
     Placeholder.configure({
       showOnlyWhenEditable: false,
       showOnlyCurrent: false,
-      placeholder: ({ node, editor }) => {
-        if (node.type.name === 'title') return 'Untitled';
-        const doc = editor.state.doc;
-        return doc.childCount === 2 && doc.lastChild === node ? 'Start writing…' : '';
-      },
+      // "Start writing…" is in app.css: which paragraph is the only one is not known here in time.
+      placeholder: ({ node }) => (node.type.name === 'title' ? 'Untitled' : ''),
     }),
     Collaboration.configure({ document: session.doc, field: 'default' }),
     CollaborationCaret.configure({

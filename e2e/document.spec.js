@@ -102,6 +102,19 @@ test('wet ink stays on every unsent paragraph, dries when stored, and comes back
   await expect(wet(page)).toHaveCount(0);
 });
 
+test('a new document says where to start, until there is something in it', async ({ page }) => {
+  await register(page, person('Blank'));
+  await createWorkspace(page, 'Blank');
+  await newDocument(page);
+  const hint = () => editor(page).locator('> p').first().evaluate((element) => getComputedStyle(element, '::before').content);
+  await expect.poll(hint).toContain('Start writing');
+  await page.keyboard.type('Named');
+  await page.keyboard.press('Enter');
+  expect(await hint()).toContain('Start writing');
+  await page.keyboard.type('x');
+  expect(await hint()).toBe('none');
+});
+
 test('with reduced motion the ink dries without fading', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await startDocument(page, 'Plain');
@@ -276,6 +289,23 @@ test('the bar holds any title, and names the document as it is now', async ({ pa
     expect(box.height).toBeGreaterThanOrEqual(44);
     expect(box.x + box.width).toBeLessThanOrEqual(360);
   }
+});
+
+test('going from one document to another leaves nothing of the first behind', async ({ page }) => {
+  await startDocument(page, 'Switch', 'First document');
+  await page.getByRole('button', { name: 'New document' }).click();
+  await expect(page.locator('[data-doc-bar-title]')).toHaveText('Untitled');
+  await expect(editor(page)).toBeFocused();
+  await page.keyboard.type('Second document');
+  await expectStatus(page, 'Stored on server');
+  // The second's history is open when the first is chosen.
+  await page.getByRole('button', { name: 'History' }).click();
+  const tray = page.getByRole('navigation', { name: 'Documents in this workspace' });
+  await tray.getByRole('link', { name: 'First document' }).click();
+  await expect(page.locator('[data-doc-bar-title]')).toHaveText('First document');
+  await expect(page.locator('.ss-title')).toHaveText('First document');
+  await expect(page.getByRole('button', { name: 'History' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(tray.getByRole('link', { name: 'Second document' })).toBeVisible();
 });
 
 test('the cursor is never written under the bars at the top', async ({ page }) => {

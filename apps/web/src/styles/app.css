@@ -210,6 +210,10 @@
   padding-bottom: 30vh;
   overflow-wrap: anywhere;
 }
+/* A space at the end of a full line stays there, rather than starting the next one. */
+.ProseMirror.ss-prose {
+  white-space: pre-wrap;
+}
 .ss-prose > * + * {
   margin-top: 0.85em;
 }
@@ -383,6 +387,9 @@
   float: left;
   height: 0;
   pointer-events: none;
+}
+.ss-prose[contenteditable='true'] > .ss-title + p.is-empty:last-child::before {
+  content: 'Start writing…';
 }
 
 /* Wet ink: blocks with changes the server has not yet confirmed. A carbon rule in the margin

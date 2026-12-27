@@ -138,7 +138,7 @@ export function Toolbar({ editor }) {
         // On narrow screens the row scrolls sideways; the fading edge shows there is more.
         className="flex items-center gap-0.5 overflow-x-auto overscroll-x-contain px-1 py-1 pr-10 [mask-image:linear-gradient(to_right,black_calc(100%-2.5rem),transparent)] [scrollbar-width:none] sm:px-3 pointer-coarse:py-0.5 lg:pr-1 lg:[mask-image:none]"
       >
-        {tool('Undo', Undo2, { shortcut: `${mod}Z`, why: state.canUndo ? null : 'You haven’t changed anything to undo.', onPress: () => chain().undo().run() })}
+        {tool('Undo', Undo2, { shortcut: `${mod}Z`, why: state.canUndo ? null : 'There is nothing to undo yet.', onPress: () => chain().undo().run() })}
         {tool('Redo', Redo2, { shortcut: isMac ? '⌘Shift+Z' : 'Ctrl+Y', why: state.canRedo ? null : 'There is nothing to redo.', onPress: () => chain().redo().run() })}
         <Divider />
         <label className="sr-only" htmlFor="ss-block-style">

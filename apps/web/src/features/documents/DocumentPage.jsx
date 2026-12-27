@@ -80,7 +80,13 @@ function PresenceStack({ people }) {
   );
 }
 
+/** A page of its own for each document: no notice, open version or title is carried to the next. */
 export function DocumentPage() {
+  const { docId } = useParams();
+  return <OpenDocument key={docId} />;
+}
+
+function OpenDocument() {
   const { docId, workspaceId } = useParams();
   const { role: workspaceRole } = useWorkspaceContext();
   const auth = useAuth();
@@ -329,15 +335,24 @@ export function DocumentPage() {
   const barRow = !version && (ready ? canEdit || role === 'viewer' : body.type === LoadingSheet);
   const stickyTop = barRow ? 'calc(3.5rem + 6.2rem)' : 'calc(3.5rem + 3.1rem)';
 
+  // What the browser itself brings into view (the cursor on an arrow key, a focused link) also
+  // stops short of the bars at the top.
+  useEffect(() => {
+    const { style } = window.document.documentElement;
+    style.scrollPaddingTop = `calc(${stickyTop} + 1.5rem)`;
+    return () => (style.scrollPaddingTop = '');
+  }, [stickyTop]);
+
   const downloadAction = editor && (
     <Button size="sm" onClick={() => downloadHtml(editor, title)}>
       Download what’s on this device
     </Button>
   );
+
   return (
     <main id="main" className="flex min-h-full flex-col">
-      {/* In a window too short for it (a phone on its side) the bar scrolls away with the sheet. */}
-      <div data-doc-bar className="sticky top-14 z-10 border-b border-rule bg-desk [@media(max-height:28rem)]:static">
+      {/* In a short window (a phone on its side) the title's row slides under the header; the tools stay. */}
+      <div data-doc-bar className="sticky top-14 z-10 border-b border-rule bg-desk [@media(max-height:28rem)]:top-0 [@media(max-height:28rem)]:sm:top-2">
         <div className="flex h-14 items-center gap-1 px-1 sm:h-12 sm:gap-2 sm:px-4">
           <Link
             to={`/w/${workspaceId}`}
@@ -396,7 +411,7 @@ export function DocumentPage() {
         {/* The editor's formatting toolbar is portalled here so it stays in the sticky bar. */}
         <div ref={setToolbarTarget} className={barRow ? 'min-h-[3.0625rem] border-t border-rule/70' : 'hidden'}>
           {barRow && !(ready && canEdit) && role === 'viewer' && (
-            <p className="flex min-h-12 items-center px-3 text-sm text-graphite sm:px-4">You’re a viewer in this workspace: you can read, but not edit.</p>
+            <p className="flex min-h-12 items-center px-3 text-sm text-graphite sm:px-4">You’re a viewer in this workspace: read only.</p>
           )}
         </div>
       </div>

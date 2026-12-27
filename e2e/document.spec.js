@@ -234,7 +234,8 @@ test('a viewer’s sheet doesn’t move while it opens; a role taken away while 
   const before = await top();
   const url = page.url();
   await page.goto(`${workspace}/members`);
-  await page.getByLabel(`Role for ${colleague.name}`).selectOption('viewer');
+  await page.getByRole('button', { name: `Role of ${colleague.name}: Editor` }).click();
+  await page.getByRole('menuitemradio', { name: /^Viewer/ }).click();
   await expect(other.getByText('You’re a viewer in this workspace')).toBeVisible();
   await expect(editor(other)).toHaveAttribute('contenteditable', 'false');
   expect(await top()).toBe(before);

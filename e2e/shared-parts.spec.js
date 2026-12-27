@@ -18,7 +18,7 @@ test('offline, the banner and the copies panel never disagree about what is unse
   await expect(statusButton(page).locator('rect[stroke-dasharray]')).toHaveCount(2);
   await page.keyboard.type('Twenty characters ok');
   const copies = page.getByRole('region', { name: 'Copies of this document' });
-  await expect(copies).toContainText('20 edits from this device haven’t reached the server yet.');
+  await expect(copies).toContainText('20 edits are only on this device');
   // The banner counts documents: it says nothing about how many edits, so it cannot be wrong.
   await expect(strip(page)).toContainText('1 document has edits waiting to sync.');
   await expect(strip(page)).not.toContainText(/\d+ edits? /);
@@ -245,7 +245,7 @@ test('nothing moves beside the words while they are being stored; a copy that is
   // Every position the mark and this device's sheet are given from here on.
   await page.evaluate(() => {
     const mark = document.querySelector('main button[aria-label^="Sync status"] .ss-plate');
-    const sheet = document.querySelector('#copies-heading').previousElementSibling.lastElementChild;
+    const sheet = document.querySelector('[data-copy="device"]');
     const place = () => `${mark.getAttribute('transform')} ${sheet.style.transform}`;
     window.places = new Set([place()]);
     const watch = () => {

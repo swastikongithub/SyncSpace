@@ -8,7 +8,8 @@ import { api, ApiError, NetworkError } from '../../lib/api.js';
 import { copyText } from '../../lib/clipboard.js';
 import { useOnline } from '../../lib/online.js';
 import { invalidate, setData } from '../../lib/resource.js';
-import { describeSync, transitionMessage } from '../../sync/status.js';
+import { describeSync, hasOpened, transitionMessage } from '../../sync/status.js';
+import { useCalm } from '../../sync/useCalm.js';
 import { useDocSession } from '../../sync/useDocSession.js';
 import { usePresence } from '../../sync/usePresence.js';
 import { useSlipped } from '../../sync/useSlipped.js';
@@ -136,9 +137,11 @@ function OpenDocument() {
   const role = state.role ?? meta.data?.role ?? workspaceRole;
   const people = usePresence(session);
   useTicker(state.connection === 'waiting');
-  const summary = session ? describeSync(state, { hasStorage }) : null;
-  // The words follow every edit exactly; the mark and the pile move only when a copy is really out.
-  const slipped = useSlipped((summary?.pending ?? 0) > 0, summary?.connected ?? false);
+  // `exact` decides and counts. `summary` is what is shown: its words hold still while writing, and
+  // the mark and the pile move only when a copy is really out.
+  const exact = session ? describeSync(state, { hasStorage }) : null;
+  const slipped = useSlipped((exact?.pending ?? 0) > 0, exact?.connected ?? false);
+  const summary = useCalm(exact, slipped);
   const mark = summary?.mark === 'sending' && !slipped ? 'register' : summary?.mark;
 
   // Announce meaningful transitions (offline, back online, faults) for screen-reader users.
@@ -237,13 +240,14 @@ function OpenDocument() {
     }
   }
 
-  const pendingPhrase = summary ? `${summary.pending} ${summary.pending === 1 ? 'edit' : 'edits'}` : '';
+  const pending = exact?.pending ?? 0;
+  const pendingPhrase = `${pending.toLocaleString()} ${pending === 1 ? 'edit' : 'edits'}`;
 
   // ---- Whole-page states ---------------------------------------------------------------
   let body = null;
   const metaMissing = meta.status === 'error' && meta.error instanceof ApiError && meta.error.status === 404;
   // Words the server never received stay on screen, whatever has become of the document there.
-  const unsentHere = Boolean(session) && (summary?.pending ?? 0) > 0;
+  const unsentHere = pending > 0;
   const gone = metaMissing || blockedCode === 4404;
   if (gone && !unsentHere) {
     body = (
@@ -281,8 +285,7 @@ function OpenDocument() {
     body = <LockedState moved={phase === 'moved'} onTakeOver={takeOver} workspaceId={workspaceId} />;
   } else if (!session) {
     body = <LoadingSheet />;
-  } else if (!state.hasLocalCopy && !state.serverSynced && !state.lastServerContactAt) {
-    // Once it has been open here it stays, connected or not, also where nothing can be kept.
+  } else if (!hasOpened(state)) {
     body = state.connection === 'offline' ? <NotOnDeviceState workspaceId={workspaceId} /> : <LoadingSheet />;
   }
   const ready = !body;
@@ -332,16 +335,16 @@ function OpenDocument() {
   // The side panel sticks just below the app header and the document bar (plus its toolbar row).
   // Its room is kept while the document loads, so the page doesn't drop when the tools arrive.
   // A viewer's note takes the same row, so nothing moves when it arrives or a role changes.
-  const barRow = !version && (ready ? canEdit || role === 'viewer' : body.type === LoadingSheet);
+  const barRow = !version && (ready ? canEdit || !role || role === 'viewer' : body.type === LoadingSheet);
   const stickyTop = barRow ? 'calc(3.5rem + 6.2rem)' : 'calc(3.5rem + 3.1rem)';
 
   // What the browser itself brings into view (the cursor on an arrow key, a focused link) also
   // stops short of the bars at the top.
   useEffect(() => {
     const { style } = window.document.documentElement;
-    style.scrollPaddingTop = `calc(${stickyTop} + 1.5rem)`;
+    style.scrollPaddingTop = version ? '' : `calc(${stickyTop} + 1.5rem)`; // the version viewer has its own
     return () => (style.scrollPaddingTop = '');
-  }, [stickyTop]);
+  }, [stickyTop, version]);
 
   const downloadAction = editor && (
     <Button size="sm" onClick={() => downloadHtml(editor, title)}>
@@ -433,7 +436,7 @@ function OpenDocument() {
                   title={gone ? 'This document isn’t available any more' : 'Your access to this workspace was removed'}
                   action={downloadAction}
                 >
-                  {summary.pending > 0 ? `${pendingPhrase} on this device can’t be sent.` : 'This copy will no longer update.'}
+                  {unsentHere ? `${pendingPhrase} on this device can’t be sent.` : 'This copy will no longer update.'}
                 </Notice>
               )}
               {notice?.kind === 'recovered' && (
@@ -502,8 +505,9 @@ function OpenDocument() {
         </Dialog>
       )}
       {!wide && ready && (
-        <Dialog open={panel === 'history'} onClose={() => setPanel(null)} title="History" size="lg">
-          <div className="h-[65dvh]">
+        <Dialog open={panel === 'history'} onClose={() => setPanel(null)} title="History" size="lg" placement="top">
+          {/* As tall as its list, up to a limit; the top stays put when the versions arrive. */}
+          <div className="flex max-h-[65dvh] min-h-[min(16rem,65dvh)] flex-col [&>section]:min-h-0">
             {historyPanel((next) => {
               setVersion(next);
               setPanel(null);

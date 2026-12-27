@@ -1,7 +1,7 @@
 // The open document: the bar, the toolbar, wet ink, collaborators' carets, and what happens to the
 // words when the document, the access or the connection goes away.
 import { expect, test } from '@playwright/test';
-import { createWorkspace, editor, expectStatus, inviteLink, newDocument, person, register, statusButton, typeAtEnd } from './helpers.js';
+import { createWorkspace, editor, expectStatus, inviteLink, newDocument, person, register, typeAtEnd } from './helpers.js';
 
 const toolbar = (page) => page.getByRole('toolbar', { name: 'Formatting' });
 const tool = (page, name) => toolbar(page).getByRole('button', { name, exact: true });
@@ -48,8 +48,7 @@ test('words are never taken off the screen when nothing can be kept on this devi
   await expect(editor(page)).toContainText('Written while connected.');
   await typeAtEnd(page, ' And while cut off.');
   await expect(editor(page)).toContainText('And while cut off.');
-  // Whatever else it says, it claims neither copy has them.
-  await expect(statusButton(page)).not.toHaveAccessibleName(/Stored|Saved on this device/);
+  await expectStatus(page, 'Not saved anywhere yet');
   await context.setOffline(false);
   await expectStatus(page, 'Stored on server');
   await expect(editor(page)).toContainText('Written while connected. And while cut off.');
@@ -293,6 +292,9 @@ test('the bar holds any title, and names the document as it is now', async ({ pa
 
 test('going from one document to another leaves nothing of the first behind', async ({ page }) => {
   await startDocument(page, 'Switch', 'First document');
+  // The list's own record of a title follows the document by a moment.
+  const id = page.url().split('/').pop();
+  await expect.poll(async () => (await (await page.request.get(`/api/documents/${id}`)).json()).document.title).toBe('First document');
   await page.getByRole('button', { name: 'New document' }).click();
   await expect(page.locator('[data-doc-bar-title]')).toHaveText('Untitled');
   await expect(editor(page)).toBeFocused();

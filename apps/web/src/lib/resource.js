@@ -60,7 +60,8 @@ export function invalidate(prefix) {
 export function setData(key, updater) {
   const current = getEntry(key);
   const data = typeof updater === 'function' ? updater(current.data) : updater;
-  setEntry(key, { status: 'success', data, error: null, source: 'network', updatedAt: Date.now() });
+  // A list that came from this device stays one: this replaced a detail of it, not the list.
+  setEntry(key, { status: 'success', data, error: null, source: current.source ?? 'network', updatedAt: Date.now() });
 }
 
 export function clearAll() {

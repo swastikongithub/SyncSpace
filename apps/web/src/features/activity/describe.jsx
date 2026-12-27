@@ -6,25 +6,25 @@ function DocumentName({ entry, workspaceId }) {
   const doc = entry.document;
   if (!doc) return <span>a document</span>;
   const title = doc.title || 'Untitled';
-  if (!doc.available) return <span className="font-semibold">{title}</span>;
+  if (!doc.available) return <bdi className="font-semibold">{title}</bdi>;
   return (
     <Link to={`/w/${workspaceId}/d/${doc.id}`} className="font-semibold text-carbon underline-offset-2 hover:underline">
-      {title}
+      <bdi>{title}</bdi>
     </Link>
   );
 }
 
 /** One activity entry as a plain sentence. */
 export function ActivitySentence({ entry, workspaceId }) {
-  const actor = <span className="font-semibold">{entry.actor?.name ?? 'Someone'}</span>;
-  const subject = <span className="font-semibold">{entry.subject?.name ?? 'someone'}</span>;
+  const actor = <bdi className="font-semibold">{entry.actor?.name ?? 'Someone'}</bdi>;
+  const subject = <bdi className="font-semibold">{entry.subject?.name ?? 'someone'}</bdi>;
   const doc = <DocumentName entry={entry} workspaceId={workspaceId} />;
   const data = entry.data ?? {};
   switch (entry.type) {
     case 'workspace.created':
       return <>{actor} created the workspace</>;
     case 'workspace.renamed':
-      return <>{actor} renamed the workspace to “{data.to}”</>;
+      return <>{actor} renamed the workspace to “<bdi>{data.to}</bdi>”</>;
     case 'member.invited':
       return <>{actor} invited {data.email} as {ROLE[data.role] ?? data.role}</>;
     case 'member.joined':
@@ -40,15 +40,15 @@ export function ActivitySentence({ entry, workspaceId }) {
     case 'document.edited':
       return <>{actor} edited {doc}</>;
     case 'document.renamed':
-      return <>{actor} renamed “{data.from || 'Untitled'}” to {doc}</>;
+      return <>{actor} renamed “<bdi>{data.from || 'Untitled'}</bdi>” to {doc}</>;
     case 'document.trashed':
       return <>{actor} moved {doc} to the trash</>;
     case 'document.untrashed':
       return <>{actor} brought {doc} back from the trash</>;
     case 'document.purged':
-      return <>{actor} permanently deleted “{data.title || 'Untitled'}”</>;
+      return <>{actor} permanently deleted “<bdi>{data.title || 'Untitled'}</bdi>”</>;
     case 'version.saved':
-      return <>{actor} saved a version of {doc}{data.label ? <> named “{data.label}”</> : null}</>;
+      return <>{actor} saved a version of {doc}{data.label ? <> named “<bdi>{data.label}</bdi>”</> : null}</>;
     case 'version.restored':
       return <>{actor} restored an earlier version of {doc}</>;
     case 'version.recovered':

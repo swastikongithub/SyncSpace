@@ -4,6 +4,7 @@
 //
 // Every hook waits until local data is ready (the database is open, or known to be unavailable)
 // before its first load; otherwise an offline start would fail before the fallback exists.
+import { useEffect, useEffectEvent } from 'react';
 import { useLocalData } from '../app/local-data.jsx';
 import { api } from '../lib/api.js';
 import { useResource } from '../lib/resource.js';
@@ -17,6 +18,18 @@ function catalogOptions(store, catalogKey) {
       return entry ? { data: entry.value, savedAt: entry.savedAt } : null;
     },
   };
+}
+
+/** Asks again, once the network is back, for what came from this device's saved copy or didn't load. */
+export function useRetryOnline(resource) {
+  const retry = useEffectEvent(() => {
+    if (resource.source === 'device' || resource.status === 'error') void resource.reload();
+  });
+  useEffect(() => {
+    const listener = () => retry();
+    window.addEventListener('online', listener);
+    return () => window.removeEventListener('online', listener);
+  }, []);
 }
 
 export function useWorkspaces() {

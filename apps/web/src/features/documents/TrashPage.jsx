@@ -67,9 +67,9 @@ export function TrashPage() {
         Trash
       </h1>
       {list?.length === 0 ? (
-        <p className="mt-1 max-w-prose text-graphite">Nothing here. A document moved to the trash waits here until someone restores it or an owner deletes it.</p>
+        <p className="mt-1 max-w-2xl text-graphite">Nothing here. A document moved to the trash waits here until someone restores it or an owner deletes it.</p>
       ) : (
-        <p className="mb-5 mt-1 max-w-prose text-graphite">{WHAT_HAPPENS[role]}</p>
+        <p className="mb-5 mt-1 max-w-2xl text-graphite">{WHAT_HAPPENS[role]}</p>
       )}
 
       {role && trash.status === 'loading' && !list && (

@@ -252,7 +252,7 @@ export function WorkspaceHome() {
         ) : count === 0 && (list || !fromDevice) ? (
           <div className="rounded-sheet bg-sheet px-5 py-6 shadow-sheet sm:px-6">
             <h2 className="text-lg font-bold">No documents yet</h2>
-            <p className="mt-1 max-w-prose text-graphite">
+            <p className="mt-1 max-w-2xl text-graphite">
               {can(role, 'doc.create')
                 ? 'What you write is saved on this device as you type, and on the server whenever you’re connected.'
                 : 'When an editor starts a document, it appears here.'}

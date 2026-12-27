@@ -119,7 +119,7 @@ export function WorkspacesPage() {
             <h1 id="new-workspace" className="text-2xl font-bold">
               {first ? 'Start a workspace' : 'New workspace'}
             </h1>
-            <p className="mb-5 mt-1 max-w-prose text-graphite">A workspace holds documents and the people you write them with. You can invite others once it exists.</p>
+            <p className="mb-5 mt-1 max-w-2xl text-graphite">A workspace holds documents and the people you write them with. You can invite others once it exists.</p>
             <CreateWorkspaceForm autoFocus />
           </section>
         )}

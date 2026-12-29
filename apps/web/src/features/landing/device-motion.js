@@ -52,7 +52,8 @@ export function createDeviceMotion({ changed }) {
       }
       if (held) return;
       const move = online ? { slip: 0, delay: carry ? STORED : 0 } : { slip: 1 };
-      gsap.to(phone, { ...move, duration: reducedMotion() ? 0 : 0.5, onUpdate: changed });
+      // A return that has to wait leaves the phone to finish what it is doing.
+      gsap.to(phone, { ...move, duration: reducedMotion() ? 0 : 0.5, overwrite: !carry, onUpdate: changed });
     },
 
     /** The phone in the hand: it stops where it is, and then goes where it is taken. */

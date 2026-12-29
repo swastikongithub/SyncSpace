@@ -37,7 +37,7 @@ function DocumentIndex({ workspaceId, documents, local, online }) {
           <li key={document.id}>
             <Link
               to={`/w/${workspaceId}/d/${document.id}`}
-              className={`group relative block rounded-sheet bg-sheet px-5 py-4 shadow-sheet transition-[outline-color] hover:outline hover:outline-2 hover:outline-carbon/35 ${
+              className={`group relative block rounded-sheet bg-sheet px-5 py-4 shadow-sheet hover:outline hover:outline-2 hover:outline-carbon/35 ${
                 unavailable ? 'opacity-70' : ''
               }`}
             >

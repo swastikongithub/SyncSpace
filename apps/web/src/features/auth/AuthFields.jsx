@@ -1,6 +1,6 @@
 // Form controls for the sign-in pages, styled by auth.css. Labels sit above the field; hints and
-// errors are wired to the input for assistive technology. On focus, a carbon plate slides into
-// register with the field's edge: the same registration the table beside the form shows.
+// errors are wired to the input for assistive technology. The focus ring is a second, carbon plate
+// around the field, like the plates on the table beside the form.
 import { useId, useState } from 'react';
 import { CircleAlert, ArrowBigUp } from 'lucide-react';
 

@@ -98,7 +98,7 @@ test('signing in snaps the copy into register, then opens the app', async ({ pag
   await page.goto('/signin');
   await page.getByLabel('Email').fill(account.email);
   await page.getByLabel('Password', { exact: true }).fill(account.password);
-  // The snap lasts 0.6 s, too short to catch reliably from outside: the page keeps a record.
+  // The snap lasts 0.3 s, too short to catch reliably from outside: the page keeps a record.
   await table(page).evaluate((element) => {
     window.steps = [];
     const record = () => window.steps.push([element.dataset.phase, document.querySelector('.ss-auth-submit')?.textContent, element.textContent]);
@@ -110,6 +110,27 @@ test('signing in snaps the copy into register, then opens the app', async ({ pag
   expect(steps.map(([phase]) => phase)).toContain('busy');
   const settled = steps.filter(([phase, button, words]) => phase === 'success' && button === 'Signed in' && words.includes('In step with the server'));
   expect(settled.length, 'the copy was shown in step, with the button saying so').toBeGreaterThan(0);
+});
+
+test('the two pages change in one movement when clicked, and at once from the keyboard', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.movements = 0;
+    const start = document.startViewTransition.bind(document);
+    document.startViewTransition = (...args) => {
+      window.movements += 1;
+      return start(...args);
+    };
+  });
+  await page.goto('/signin');
+  const choices = page.getByRole('navigation', { name: 'Account' });
+  await choices.getByRole('link', { name: 'Create account' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/register$/);
+  await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
+  expect(await page.evaluate(() => window.movements)).toBe(0);
+  await choices.getByRole('link', { name: 'Sign in' }).click();
+  await expect(page).toHaveURL(/\/signin$/);
+  expect(await page.evaluate(() => window.movements)).toBe(1);
 });
 
 test('with reduced motion the app opens without waiting for the table', async ({ page, request }) => {

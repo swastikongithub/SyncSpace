@@ -154,7 +154,10 @@ html:has(.ss-auth) {
   box-shadow:
     0 1px 2px rgb(33 29 51 / 0.12),
     0 6px 14px -8px rgb(33 29 51 / 0.35);
-  transition: translate 340ms var(--auth-ease);
+  transition: translate 200ms var(--auth-ease);
+}
+.ss-auth-switch[data-instant] .ss-auth-switch-thumb {
+  transition: none;
 }
 .ss-auth-switch[data-mode='register'] .ss-auth-switch-thumb {
   translate: 100% 0;
@@ -195,7 +198,7 @@ html:has(.ss-auth) {
 .ss-auth-control {
   position: relative;
 }
-/* The focus ring is a second plate: it arrives out of register and slides onto the field. */
+/* The focus ring is a second plate around the field. It is there at once, to keep up with Tab. */
 .ss-auth-control::before {
   content: '';
   position: absolute;
@@ -203,15 +206,10 @@ html:has(.ss-auth) {
   border: 2px solid var(--carbon);
   border-radius: 12px;
   opacity: 0;
-  translate: 6px -6px;
-  transition:
-    translate 300ms var(--auth-ease),
-    opacity 140ms ease-out;
   pointer-events: none;
 }
 .ss-auth-control:has(.ss-auth-input:focus-visible)::before {
   opacity: 1;
-  translate: 0 0;
 }
 .ss-auth-control:has([aria-invalid='true'])::before {
   border-color: var(--correction);
@@ -327,7 +325,6 @@ html:has(.ss-auth) {
   height: 4px;
   border-radius: 2px;
   background: var(--rule);
-  transition: background-color 180ms ease-out;
 }
 .ss-auth-rule span[data-on] {
   background: var(--wet);
@@ -387,7 +384,11 @@ html:has(.ss-auth) {
 }
 .ss-auth-submit:hover .ss-auth-submit-face {
   background: var(--carbon-strong);
-  translate: 1px 1.5px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .ss-auth-submit:hover .ss-auth-submit-face {
+    translate: 1px 1.5px;
+  }
 }
 .ss-auth-submit:active .ss-auth-submit-face,
 .ss-auth-submit[data-phase='busy'] .ss-auth-submit-face,
@@ -646,11 +647,12 @@ html:has(.ss-auth) {
 }
 
 /* ---- Switching between the two pages (View Transitions) ------------------------------
+   One gesture of 200 ms, because the page takes no clicks until it ends.
    Shared fields keep their place and slide; the name field prints in; the table and the
    switch stay live (their old snapshots are dropped) so nothing on them freezes. */
 
 ::view-transition-group(*) {
-  animation-duration: 360ms;
+  animation-duration: 200ms;
   animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 ::view-transition-old(root),
@@ -665,7 +667,7 @@ html:has(.ss-auth) {
 ::view-transition-new(auth-switch) {
   animation: none;
 }
-/* Words that change (heading, lede, button label) never overlap: the old leave, then the new
+/* Words that change (heading, lede, button label) hardly overlap: the old leave as the new
    arrive. Neither is stretched while its box changes size. The button itself just moves. */
 ::view-transition-old(auth-title),
 ::view-transition-new(auth-title),
@@ -679,19 +681,19 @@ html:has(.ss-auth) {
 ::view-transition-old(auth-title),
 ::view-transition-old(auth-lede),
 ::view-transition-old(auth-submit-label) {
-  animation: ss-auth-leave 110ms ease-in both;
+  animation: ss-auth-leave 80ms cubic-bezier(0.23, 1, 0.32, 1) both;
 }
 ::view-transition-new(auth-title),
 ::view-transition-new(auth-lede),
 ::view-transition-new(auth-submit-label) {
-  animation: ss-auth-arrive 220ms ease-out 90ms both;
+  animation: ss-auth-arrive 160ms cubic-bezier(0.23, 1, 0.32, 1) 40ms both;
 }
-/* The name field prints in once the fields below have moved out of its way. */
+/* The name field prints in as the fields below move out of its way. */
 ::view-transition-new(auth-field-name) {
-  animation: ss-auth-field-in 300ms cubic-bezier(0.2, 0.8, 0.2, 1) 150ms both;
+  animation: ss-auth-field-in 160ms cubic-bezier(0.2, 0.8, 0.2, 1) 40ms both;
 }
 ::view-transition-old(auth-field-name) {
-  animation: ss-auth-field-out 140ms ease-in both;
+  animation: ss-auth-field-out 80ms cubic-bezier(0.23, 1, 0.32, 1) both;
 }
 @keyframes ss-auth-leave {
   to {

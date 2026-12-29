@@ -377,13 +377,14 @@
   background: rgb(var(--scrim-ink) / calc(0.45 * var(--scrim, 1)));
 }
 
+/* Nothing moves, but colours and fades keep their short transitions. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-property: opacity, color, background-color, border-color !important;
     scroll-behavior: auto !important;
   }
 }

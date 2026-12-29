@@ -2,13 +2,14 @@
 // form keeps running while you switch between them, and the shared fields morph into place (View
 // Transitions). Styles are hand-written in auth.css. See docs/design.md, "Sign-in pages".
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { Link, Navigate, Outlet, useLocation, useOutletContext, useSearchParams } from 'react-router';
+import { Link, Navigate, Outlet, useLocation, useNavigate, useOutletContext, useSearchParams } from 'react-router';
 import { Check, Info, WifiOff } from 'lucide-react';
 import { LIMITS } from '@syncspace/shared/limits';
 import { useAuth } from '../../app/auth.jsx';
 import { ApiError, fieldError, NetworkError } from '../../lib/api.js';
 import { useOnline } from '../../lib/online.js';
 import { Brand } from '../../ui/Brand.jsx';
+import { byKeyboard, reducedMotion } from '../../ui/motion.js';
 import { RegistrationMark } from '../../ui/RegistrationMark.jsx';
 import { ThemeMenu } from '../../ui/ThemeMenu.jsx';
 import { AuthField, PasswordField } from './AuthFields.jsx';
@@ -17,7 +18,7 @@ import { createAuthStage, registerProgress, signInProgress } from './registratio
 import './auth.css';
 
 /** How long the copy takes to snap into register before the app opens. */
-const SETTLE_MS = 620;
+const SETTLE_MS = 320;
 
 function safeNext(value) {
   return value && value.startsWith('/') && !value.startsWith('//') ? value : '/';
@@ -35,7 +36,6 @@ function describeAuthError(error) {
   return null;
 }
 
-const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const settle = () => new Promise((resolve) => setTimeout(resolve, reducedMotion() ? 0 : SETTLE_MS));
 
 function usePageTitle(title) {
@@ -115,15 +115,22 @@ function AuthNotice({ tone, icon: Icon, title, children }) {
   );
 }
 
+/** Clicked, the pages change in one movement; from the keyboard, at once. */
 function AuthSwitch({ mode }) {
   const suffix = useNextSuffix();
+  const navigate = useNavigate();
+  const atOnce = (event) => {
+    if (!byKeyboard() || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    navigate(event.currentTarget.getAttribute('href'), { replace: true });
+  };
   return (
-    <nav aria-label="Account" className="ss-auth-switch" data-mode={mode}>
+    <nav aria-label="Account" className="ss-auth-switch" data-mode={mode} data-instant={byKeyboard() || undefined}>
       <span className="ss-auth-switch-thumb" aria-hidden="true" />
-      <Link to={`/signin${suffix}`} viewTransition replace aria-current={mode === 'signin' ? 'page' : undefined}>
+      <Link to={`/signin${suffix}`} viewTransition replace onClick={atOnce} aria-current={mode === 'signin' ? 'page' : undefined}>
         Sign in
       </Link>
-      <Link to={`/register${suffix}`} viewTransition replace aria-current={mode === 'register' ? 'page' : undefined}>
+      <Link to={`/register${suffix}`} viewTransition replace onClick={atOnce} aria-current={mode === 'register' ? 'page' : undefined}>
         Create account
       </Link>
     </nav>

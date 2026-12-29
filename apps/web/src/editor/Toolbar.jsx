@@ -30,7 +30,7 @@ function ToolButton({ label, shortcut, icon: Icon, active, onClick, disabled }) 
       aria-pressed={active === undefined ? undefined : active}
       aria-label={label}
       title={shortcut ? `${label} (${shortcut})` : label}
-      className={`grid h-10 w-10 flex-none place-items-center rounded-md transition-colors disabled:opacity-40 ${
+      className={`grid h-10 w-10 flex-none place-items-center rounded-md disabled:opacity-40 ${
         active ? 'bg-carbon-wash text-carbon' : 'text-ink hover:bg-ink/6'
       }`}
     >

@@ -116,11 +116,11 @@ Shared motion is GSAP (`src/ui/motion.js`), and every movement starts from where
 | What | Time | Movement |
 |---|---|---|
 | Copies slipping out of line or back (the marks and the pile) | 240 ms | The only movement nobody asked for. A copy slips at once when it is cut off, or once an edit has waited a second; never for each keystroke. It comes back when everything is stored |
-| A menu | 140 ms in, 100 ms out | Grows from the corner nearest its button |
+| A menu | 140 ms in, 100 ms out; at once from the keyboard | Grows from the corner nearest its button |
 | A dialog | 200 ms in, closes at once | Fades in with an 8 px rise; the shade fades with it |
 | The message at the bottom | 200 ms in, 140 ms out | Rises, and leaves the way it came |
 
-Anything opened from the keyboard, menus and every dialog included, appears at once. Buttons answer a press immediately, with no transition. With `prefers-reduced-motion: reduce`, copies jump to their place and the rest only fades. The sign-in and landing pages still have their own CSS and spring motion; it moves to GSAP as those pages are reworked. The wet-ink marks do not yet fade when they dry.
+Anything opened from the keyboard, menus and every dialog included, appears at once, and a menu closed from it goes at once. Buttons answer a press immediately, with no transition. With `prefers-reduced-motion: reduce`, copies jump to their place and the rest only fades. The sign-in and landing pages still have their own CSS and spring motion; it moves to GSAP as those pages are reworked. The wet-ink marks do not yet fade when they dry.
 
 ## 7. Contrast verification
 
@@ -158,7 +158,7 @@ Rejected: the split-screen template (brand gradient, testimonial, logo strip), f
 
 **Layout.** Desktop: the form column (24 rem, anchored from the top so a message appearing pushes only what is below it) beside a sticky backlit pad, words in its lower third. Phones: a short band of the table under the bar, cropped close; its words stay in the accessibility tree.
 
-**Form details.** Labels above fields. The focus ring is a second plate that slides into register with the field's edge. *Show/Hide password* is a text button whose accessible name says what it does. A *Caps Lock is on* note appears while it is. A new password shows its length as a rule of ticks that print in wet ink and dry at the minimum, with "*n* more characters." in words. `autocomplete="username"` / `current-password` / `new-password` for password managers. *Sign in / Create account* is a navigation switch (`aria-current`), and the shared fields morph between the two pages with the View Transitions API: words that change leave before the new ones arrive, and the name field prints in once the fields below have moved.
+**Form details.** Labels above fields. The focus ring is a second plate around the field; it appears at once, so it keeps up with Tab. *Show/Hide password* is a text button whose accessible name says what it does. A *Caps Lock is on* note appears while it is. A new password shows its length as a rule of ticks that print in wet ink and dry at the minimum, with "*n* more characters." in words. `autocomplete="username"` / `current-password` / `new-password` for password managers. *Sign in / Create account* is a navigation switch (`aria-current`), and the shared fields morph between the two pages with the View Transitions API: words that change leave as the new ones arrive, and the name field prints in as the fields below move, all within 200 ms because the page takes no clicks until it ends. From the keyboard the pages change at once.
 
 **Technology.**
 

@@ -22,7 +22,7 @@ function keepOnScreen(root, list, align) {
  * `trigger` is a button element; `items` are { label, onSelect, icon?, danger?, disabled?, checked? }
  * or { separator: true } or { heading }, each with an optional className. Items with `checked` are radio items (one choice of several).
  * An item that is `disabled` can still be reached, so its `hint` can say why.
- * It grows from its button when clicked, and appears at once when opened from the keyboard.
+ * It grows from its button when clicked. From the keyboard it opens and closes at once.
  */
 export function Menu({ trigger, items, align = 'end', side = 'bottom', label }) {
   const [open, setOpen] = useState(false);
@@ -51,7 +51,7 @@ export function Menu({ trigger, items, align = 'end', side = 'bottom', label }) 
         if (reducedMotion()) gsap.set(list.current, { scale: 1 });
         gsap.to(list.current, { opacity: 1, scale: 1, duration: byKeyboard() ? 0 : TIME.menu });
       } else {
-        gsap.to(list.current, { opacity: 0, duration: TIME.leave, onComplete: () => setLeaving(false) });
+        gsap.to(list.current, { opacity: 0, duration: byKeyboard() ? 0 : TIME.leave, onComplete: () => setLeaving(false) });
       }
     },
     { dependencies: [open] },

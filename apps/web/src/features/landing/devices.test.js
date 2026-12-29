@@ -163,6 +163,19 @@ describe('what the devices do', () => {
     }
   });
 
+  it('lets the phone finish leaving if it is reconnected on the way out', () => {
+    const { motion, wait, until, go } = start();
+    go(true, 'stored');
+    wait(1);
+    go(false, 'phone'); // Start again
+    until(({ slip }) => slip > 0.2);
+    go(true, 'phone');
+    wait(0.8);
+    expect(motion.now().slip).toBe(1);
+    wait(3);
+    expect(motion.now()).toMatchObject({ slip: 0, stored: 1 });
+  });
+
   it('leaves the phone to the hand that holds it', () => {
     const { motion, wait, go } = start();
     go(true, 'phone');

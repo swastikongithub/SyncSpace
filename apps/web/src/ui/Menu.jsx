@@ -111,7 +111,7 @@ export function Menu({ trigger, items, align = 'end', side = 'bottom', label }) 
           id={menuId}
           role="menu"
           aria-label={label}
-          className={`absolute z-40 scroll-my-4 max-h-[min(28rem,calc(100dvh-5rem))] w-max min-w-56 max-w-[min(20rem,calc(100vw-1rem))] overflow-y-auto overscroll-contain rounded-lg bg-sheet p-1.5 shadow-lifted ${
+          className={`absolute z-40 scroll-my-4 max-h-[min(28rem,calc(100dvh-5rem))] w-max min-w-[min(14rem,calc(100vw-1rem))] max-w-[min(20rem,calc(100vw-1rem))] overflow-y-auto overscroll-contain rounded-lg bg-sheet p-1.5 shadow-lifted ${
             side === 'top' ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
           } ${align === 'end' ? 'right-0' : 'left-0'} ${ORIGIN[side][align]} data-up:bottom-full data-up:top-auto data-up:mb-1.5 data-up:mt-0 ${align === 'end' ? 'data-up:origin-bottom-right' : 'data-up:origin-bottom-left'}`}
         >

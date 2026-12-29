@@ -26,7 +26,8 @@ export function getEntry(key) {
   return entries.get(key) ?? EMPTY;
 }
 
-export async function load(key, { force = false } = {}) {
+/** `quiet`: what is on screen, a message that it failed included, stays until there is an answer. */
+export async function load(key, { force = false, quiet = false } = {}) {
   const loader = loaders.get(key);
   if (!loader) return;
   const current = getEntry(key);
@@ -47,7 +48,7 @@ export async function load(key, { force = false } = {}) {
       setEntry(key, { status: 'error', error, pending: null });
     }
   })();
-  setEntry(key, { status: current.data === undefined ? 'loading' : current.status, pending });
+  setEntry(key, { status: current.data === undefined && !quiet ? 'loading' : current.status, pending });
   return pending;
 }
 
@@ -101,6 +102,6 @@ export function useResource(key, fetcher, { fallback, onData } = {}) {
     const current = getEntry(key);
     if (current.status === 'idle' || current.status === 'error' || Date.now() - current.updatedAt > STALE_AFTER_MS) void load(key);
   }, [key]);
-  const reload = useCallback(() => (key ? load(key, { force: true }) : undefined), [key]);
+  const reload = useCallback(({ quiet = false } = {}) => (key ? load(key, { force: true, quiet }) : undefined), [key]);
   return { ...entry, reload };
 }

@@ -31,6 +31,11 @@ export function shortDateTime(value) {
   return value ? dayAndTime.format(new Date(value)) : '';
 }
 
+/** When a list was saved on this device: the time, with the day unless that is today. */
+export function savedAtText(value) {
+  return sameDay(value, Date.now()) ? clockTime(value) : shortDateTime(value);
+}
+
 export function longDate(value) {
   return value ? fullDate.format(new Date(value)) : '';
 }

@@ -38,7 +38,7 @@ export function DocumentTray({ workspaceId, role, activeId }) {
                 title={document.title || 'Untitled'}
                 aria-current={document.id === activeId ? 'page' : undefined}
                 className={`group flex min-h-10 items-center gap-2 rounded-md px-3 py-2 text-base ${
-                  document.id === activeId ? 'bg-sheet font-bold text-ink shadow-sheet' : 'text-ink hover:bg-ink/5'
+                  document.id === activeId ? 'bg-sheet font-bold text-ink shadow-sheet' : 'text-ink hover:bg-ink/6 active:bg-ink/10'
                 }`}
               >
                 {document.pinned && <Pin aria-label="Pinned" size={14} className="flex-none text-graphite" />}
@@ -55,10 +55,10 @@ export function DocumentTray({ workspaceId, role, activeId }) {
         {documents.status === 'success' && list.length === 0 && <li className="px-3 py-2 text-sm text-graphite">No documents yet.</li>}
       </ul>
       <div className="flex flex-col gap-0.5 border-t border-rule px-2 py-2">
-        <NavLink to={`/w/${workspaceId}/members`} className="flex h-10 items-center gap-2 rounded-md px-3 text-sm font-semibold text-ink hover:bg-ink/5">
+        <NavLink to={`/w/${workspaceId}/members`} className="flex h-10 items-center gap-2 rounded-md px-3 text-sm font-semibold text-ink hover:bg-ink/6 active:bg-ink/10">
           <Users aria-hidden="true" size={16} /> Members
         </NavLink>
-        <NavLink to={`/w/${workspaceId}/trash`} className="flex h-10 items-center gap-2 rounded-md px-3 text-sm font-semibold text-ink hover:bg-ink/5">
+        <NavLink to={`/w/${workspaceId}/trash`} className="flex h-10 items-center gap-2 rounded-md px-3 text-sm font-semibold text-ink hover:bg-ink/6 active:bg-ink/10">
           <Trash2 aria-hidden="true" size={16} /> Trash
         </NavLink>
       </div>

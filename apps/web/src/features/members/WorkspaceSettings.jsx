@@ -43,12 +43,12 @@ function RenameForm({ workspace, onDone }) {
         label="Workspace name"
         value={name}
         onChange={(event) => setName(event.target.value)}
-        error={error && (fieldError(error, 'name') ?? errorText(error, 'The workspace could not be renamed.'))}
+        error={error && (fieldError(error, 'name') ?? errorText(error, 'The workspace couldn’t be renamed.'))}
         className="min-w-0 flex-1"
         maxLength={LIMITS.workspaceNameMax}
         autoComplete="off"
       />
-      <Button type="submit" aria-disabled={busy || undefined} className="sm:mt-[1.875rem]">
+      <Button type="submit" busy={busy} busyLabel="Renaming…" className="sm:mt-[1.875rem]">
         Rename
       </Button>
     </form>
@@ -85,7 +85,7 @@ function DeleteForm({ workspace, onClose }) {
         label={`Type “${workspace.name}” to confirm`}
         value={confirmName}
         onChange={(event) => setConfirmName(event.target.value)}
-        error={error && errorText(error, 'The workspace could not be deleted.')}
+        error={error && errorText(error, 'The workspace couldn’t be deleted.')}
         autoComplete="off"
         spellCheck={false}
       />
@@ -93,7 +93,7 @@ function DeleteForm({ workspace, onClose }) {
         <Button autoFocus variant="quiet" onClick={onClose}>
           Keep it
         </Button>
-        <Button type="submit" variant="danger" aria-disabled={busy || undefined} disabled={confirmName.trim() !== workspace.name}>
+        <Button type="submit" variant="danger" busy={busy} busyLabel="Deleting…" disabled={confirmName.trim() !== workspace.name}>
           Delete workspace
         </Button>
       </div>

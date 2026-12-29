@@ -12,7 +12,7 @@ export function BrandMark({ size = 26 }) {
 
 export function Brand({ to = '/', compact = false }) {
   return (
-    <Link to={to} className={`inline-flex items-center gap-2 rounded-md ${compact ? 'h-11 min-w-11 justify-center' : 'py-1'} text-lg font-bold tracking-[-0.01em] text-ink`}>
+    <Link to={to} className={`inline-flex items-center gap-2 rounded-md ${compact ? 'h-11 min-w-11 justify-center' : 'relative py-1 after:absolute after:inset-x-0 after:-inset-y-1.5'} text-lg font-bold tracking-[-0.01em] text-ink`}>
       <BrandMark />
       <span className={compact ? 'sr-only sm:not-sr-only' : ''}>SyncSpace</span>
     </Link>

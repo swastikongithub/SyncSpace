@@ -175,7 +175,7 @@ test('offline, the members page says why nothing can be changed, and recovers by
   await page.waitForFunction(() => navigator.serviceWorker?.controller !== null);
   await page.context().setOffline(true);
   await page.goto(`${home}/members`);
-  await expect(page.getByText('This list isn’t kept on this device.')).toBeVisible();
+  await expect(page.getByText('It isn’t kept on this device. The list appears here when you’re back online.')).toBeVisible();
   await page.context().setOffline(false);
   await expect(role(page, 'Edwin')).toBeVisible();
 });

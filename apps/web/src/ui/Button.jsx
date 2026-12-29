@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { RegistrationMark } from './RegistrationMark.jsx';
+import { SteadyLabel } from './SteadyLabel.jsx';
 
 // Pressing answers at once, with no transition to wait for. Unavailable buttons go grey rather
 // than faint, so their label can still be read.
@@ -32,9 +33,11 @@ export function buttonClass(variant = 'outline', size = 'md', extra = '') {
 
 /**
  * `busy`: the request this button sent is still out. It ignores presses but keeps keyboard focus,
- * which `disabled` would drop, and shows the copies moving into line.
+ * which `disabled` would drop, and shows the copies moving into line. With `busyLabel`, its words for
+ * that time ("Creating…"), its width stays the same.
  */
-export function Button({ variant = 'outline', size = 'md', className = '', type = 'button', busy = false, onClick, children, ...props }) {
+export function Button({ variant = 'outline', size = 'md', className = '', type = 'button', busy = false, busyLabel, onClick, children, ...props }) {
+  const mark = <RegistrationMark state="sending" size={18} tone="current" />;
   return (
     <button
       type={type}
@@ -43,8 +46,24 @@ export function Button({ variant = 'outline', size = 'md', className = '', type 
       onClick={busy ? (event) => event.preventDefault() : onClick}
       {...props}
     >
-      {busy && <RegistrationMark state="sending" size={18} tone="current" />}
-      {children}
+      {busyLabel ? (
+        <SteadyLabel
+          show={busy ? 'busy' : 'ready'}
+          labels={{
+            ready: children,
+            busy: (
+              <>
+                {mark} {busyLabel}
+              </>
+            ),
+          }}
+        />
+      ) : (
+        <>
+          {busy && mark}
+          {children}
+        </>
+      )}
     </button>
   );
 }

@@ -194,7 +194,11 @@ const WORDS = {
 
 /** What to know before starting, if there is anything. */
 function Lede({ mode, auth }) {
-  if (mode === 'register') return <p>A shared document editor that keeps working when the connection drops.</p>;
+  const [params] = useSearchParams();
+  if (mode === 'register') {
+    const invited = safeNext(params.get('next')).startsWith('/invite/');
+    return <p>{invited ? 'Next, you’ll come back to your invitation and join.' : 'Next, you’ll name a workspace, the place for your documents, and start writing.'}</p>;
+  }
   if (auth.serverSignOutPending) {
     return (
       <p role="status" className="ss-sheet-news">

@@ -140,3 +140,18 @@ test('an invitation nobody answers for can be asked for again', async ({ page })
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByRole('heading', { name: 'Join Thermodynamics study group' })).toBeVisible();
 });
+
+test('an unknown address says so, and offers what the person has', async ({ page }) => {
+  await page.goto('/no/such/page');
+  await expect(page).toHaveTitle('SyncSpace: nothing at this address');
+  await expect(page.getByRole('heading', { name: 'There’s nothing at this address' })).toBeVisible();
+  const name = await page.getByRole('link', { name: 'SyncSpace', exact: true }).boundingBox();
+  expect(name.height, 'as easy to press as on every other page').toBeGreaterThanOrEqual(44);
+  await page.getByRole('link', { name: 'Go to SyncSpace' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Write together');
+
+  await register(page, person('Lost'));
+  await page.goto('/no/such/page');
+  await page.getByRole('link', { name: 'Open your workspaces' }).click();
+  await expect(page.getByRole('heading', { name: 'Start a workspace' })).toBeVisible();
+});

@@ -518,7 +518,9 @@ function OpenDocument() {
           }
         >
           {notice.kind === 'restored'
-            ? 'To undo it, restore “Before restoring…” from History.'
+            ? can(role, 'history.restore')
+              ? 'To undo it, restore “Before restoring…” from History.'
+              : 'The text from before is in History.'
             : notice.uploaded
               ? `Your copy from before is in History: “Offline copy from ${auth.user.name}”.`
               : notice.stored

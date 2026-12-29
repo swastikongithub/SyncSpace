@@ -10,6 +10,10 @@ SyncSpace is an offline-first collaborative workspace for creating and editing d
 |---|---|---|
 | ![Offline editing with wet-ink marks and an exact unsent count](docs/screenshots/editor-offline.png) | ![Editing on a phone](docs/screenshots/phone-editor.png) | ![A stored version previewed read-only](docs/screenshots/history-preview.png) |
 
+| Signing in: the form lies on the same light table |
+|---|
+| ![The sign-in page: a white sheet with the tabs Sign in and Create account lies on a lit violet table, over two copies of a page named Server and This device](docs/screenshots/sign-in.png) |
+
 The landing page at `/` explains the idea on a **light table**: each copy of a document is a sheet of paper, and copies that agree lie exactly on top of each other. A copy that goes offline slides aside with its unsent words in violet; on reconnecting, its ink travels to the others and it slides back into line. The pages are live Yjs replicas, typed into and merged as you scroll. It is drawn with Three.js and React Three Fiber on WebGPU, falling back to WebGL 2 and then to HTML ([design and technology](docs/landing-page-design.md)).
 
 | The offline chapter (WebGPU) | Dark mode |
@@ -46,8 +50,8 @@ The landing page at `/` explains the idea on a **light table**: each copy of a d
   - *stored on the server* (an acknowledgement sent only after MongoDB has the change);
   - who else is present.
 - **History:** automatic and named versions, read-only previews, and restore as an ordinary forward change that collaborators receive live. Every restore first saves a "Before restoring…" copy.
-- **Nothing silently lost:** if a collaborator deleted a paragraph you edited offline, your pre-merge copy is saved to History and you are told.
-- **Search** across your workspaces (titles and text, scoped to your memberships). Offline, it searches the titles of documents on the device.
+- **Nothing silently lost:** if a collaborator deleted a paragraph you edited offline, your pre-merge copy is kept on the device, saved to History and you are told, even if the document was closed.
+- **Search** across your workspaces (titles and text, scoped to your memberships). A space matches line breaks too. Offline, it searches the titles of documents on the device.
 - **Activity:** a short feed of meaningful events (joins, new documents, edit sessions, restores).
 - **Landing page:** at `/` for visitors without a session (signed-in people go straight to their workspace). A story told beside a 3D light table whose pages carry real words, a live demo that drives the table, a 3D laptop and phone showing real pictures of the app, and calls to action. See [docs/landing-page-design.md](docs/landing-page-design.md).
 
@@ -214,10 +218,10 @@ The visual identity was derived from the product's core idea: every replica is a
 
 | Suite | Count | Runs against |
 |---|---|---|
-| Server: auth, rate limits, permissions, documents, collaboration, offline, history, convergence, CSP, precompressed static delivery | 82 tests in 10 files | Real HTTP + WebSocket server, real MongoDB (in-memory or `TEST_MONGODB_URI`), the real sync engine |
-| Web: sync status wording, editor schema round-trips, link sanitising, the landing page's story, sheets and devices | 66 | Node |
-| Shared: protocol framing and roles | 7 | Node |
-| End-to-end (Playwright, Chromium desktop and Pixel 7) | 57 | Production build served by the API, service worker active |
+| Server: auth, rate limits, permissions, documents, collaboration, offline, history, convergence, CSP, search, precompressed static delivery | 88 tests in 11 files | Real HTTP + WebSocket server, real MongoDB (in-memory or `TEST_MONGODB_URI`), the real sync engine |
+| Web: sync status wording, wet-ink marks, editor schema round-trips, link sanitising, sign-in, history, the landing page's story, sheets and devices | 77 | Node |
+| Shared: protocol framing, roles and search | 11 | Node |
+| End-to-end (Playwright, Chromium desktop and Pixel 7) | 138 | Production build served by the API, service worker active |
 
 Highlights:
 

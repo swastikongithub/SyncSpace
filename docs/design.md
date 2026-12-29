@@ -108,7 +108,9 @@ Alignment: document text is left-aligned with a fixed measure (≈ 68 characters
 - **Offline is not an error.** The note is informational and sits inside the header, so losing the connection never moves the page. It counts *documents* with unsent edits; the exact number of *edits* is said in one place, the open document's own status. Editing is never blocked for documents that are on the device. Documents not on the device say so plainly.
 - **An earlier version is not the page.** It is on grey paper under a violet label that stays in view. Escape or *Back to the document* returns to the place you were reading.
 - **Lists hold their place.** A list whose length is known holds that many lines while it loads; one whose length isn't comes last. Search keeps the last results until newer ones arrive, and offline looks only at the titles on this device.
-- **Restores and recoveries are announced**, with who did them and how to undo (restore the "Before restoring…" version).
+- **Restores and recoveries are announced**, with who did them and how to undo (restore the "Before restoring…" version). The news stands as a note at the bottom, never above the sheet, so the page doesn't move under someone who is writing.
+- **A silent server is asked again.** When the browser has a network but the server doesn't answer, lists ask again by themselves, ever more slowly, up to once a minute.
+- **One bar, one heading.** Every page in the app has the same bar. A page inside a workspace starts with the way back, its name and one sentence. The browser's tab names the page or the document.
 - **Failures stay.** A message that something failed remains until it is dismissed, because it may say what to do next. News leaves after five seconds.
 - **Unavailable actions say why**, and the keyboard can reach them ("Needs a connection").
 - **Keyboard:** ⌘/Ctrl-K search. Alt+F10 goes to the toolbar, the arrow keys move along it, Escape goes back to the text. Escape closes panels. Every control is reachable by Tab, with a visible 2 px carbon focus ring.

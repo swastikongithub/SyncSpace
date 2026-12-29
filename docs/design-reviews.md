@@ -167,3 +167,66 @@ Kept: pressing the button with the keyboard still plays the scene, because the m
 Not changed: sliding the phone has no hint on touch screens, because the button does the same; the scene's own paints are not design tokens, because nothing else uses them.
 
 Not tested: Firefox, Safari, physical phones, real screen readers.
+
+## Review 6: signing in, the app, and the whole product (2026-12-28 and 29)
+
+**Method:** each screen was filmed or photographed before and after, at 360, 390, 820, 1366 and 1440 px, light and dark, on a slowed phone and with the worst realistic data; then the whole product was gone through again as one. The critiques were done by the people who built the parts, not by separate reviewers, and no scores were kept.
+
+### Signing in, registering, invitations
+
+The owner did not like the earlier page, so its composition is new: the form is a sheet with two tabs on a lit table, over two copies of a page.
+
+| # | Finding | Severity | Change |
+|---|---|---|---|
+| 1 | A late answer about an old session could undo a new sign-in; an offline sign-out was not finished when the connection came back | Critical | Both repaired and tested |
+| 2 | An invitation said "doesn't work" when only the connection had failed; a lost answer to joining led to "already used" | Serious | Each case says what is known, and trying again is safe |
+| 3 | `next` accepted an address on another site | Serious | Only addresses on this site |
+| 4 | A server that never answered left the form waiting | Serious | After 10 s the page says so and offers *Try again*; a late yes still opens the app |
+| 5 | Signing in again after a session ended turned the password red for a silent server, and blanked the page until a reload | Serious | Only a password fault is shown at the field; the page stays and loads again |
+
+### Workspaces, documents, members, trash, search, signing out
+
+| # | Finding | Severity | Change |
+|---|---|---|---|
+| 1 | With the server silent but the browser online, lists never asked again, and an app opened then kept unsent edits until a reload | Critical | Lists ask again by themselves; the first answer also confirms the session and sends the edits |
+| 2 | Lists jumped while loading: layout shift up to 0.49 on a slowed phone | Serious | Their places are held: 0.0003 or less |
+| 3 | Unsent edits were a small line on identical white cards | Serious | One stack of sheets; a document with unsent edits lies out of line |
+| 4 | A phrase that could be read in a search result was not found when a line break stood in it | Serious | A space matches any white space |
+| 5 | The previous document turned "Untitled" in the list when a new one was started | Moderate | The list in hand keeps its titles |
+| 6 | One arrow key in the role list changed a role at once | Moderate | A menu: arrows move, Enter chooses |
+| 7 | Three headers, three failure boxes, two ways for a button to be busy | Moderate | One of each |
+
+### The open document, copies and history
+
+| # | Finding | Severity | Change |
+|---|---|---|---|
+| 1 | Offline words inside a passage someone deleted were not kept when the document was closed, and not sent again after a failed upload | Critical | Kept on the device first, then in History, and said; three tests |
+| 2 | The wet-ink mark went from a paragraph that was not stored yet | Critical | It stays until that paragraph is stored |
+| 3 | With browser storage blocked, losing the connection took the document off the screen | Critical | It stays, and can be edited |
+| 4 | Typing was slowed by renders that rebuilt the editor for each key | Serious | The editor is kept; key to paint is shorter in all four cases measured |
+| 5 | News of a restore pushed the page down under someone writing | Serious | A note beside the page |
+| 6 | The copies panel started with a label, and offline with nothing unsent looked like agreement | Serious | The answer comes first; a copy that can't be reached is dashed |
+| 7 | A collaborator's name covered the line above for good | Moderate | Shown for 2 s, then a small tab |
+
+### Motion reviews
+
+**Method:** the owner ran both. The code, film of every movement, and the time from a key to its picture with the processor slowed four times. Verdict each time: blocked, then fixed.
+
+| Finding | Change |
+|---|---|
+| Menus and dialogs moved when they were opened from the keyboard | They are there at once |
+| The light under the sign-in form drew while someone typed | It moves when the page opens, the tab changes or the server answers, and draws nothing for a key |
+| Without a graphics chip the light was drawn by the processor | It stands still there. Chrome gives its software drawing even when asked not to, so its name is read as well |
+| Pressing Enter to sign in waited 240 ms for a movement | The app opens at once |
+| A refused form moved for 0.7 s | 0.36 s |
+| Wet ink dried in 0.4 s with a slow start | 0.2 s, starting at once |
+| The new field of the other tab only faded in, and late | It rises 8 px with the rest |
+| The bottom message slid away when dismissed from the keyboard | It is gone at once |
+
+### The public pages again
+
+With browser text at 200 % the landing page ran up to 187 px out of a phone's screen; everything now fits from 320 px. The sign-in heading took two lines until its font arrived; it stays on one. "No account on this device yet" was not something the page could know, and is gone.
+
+**Left on purpose:** people stay lines on one sheet, because a sheet means a document; the notices shown when access is lost stand above the sheet; a title typed less than 1.5 s before the list is opened can show its old form for up to 2.5 s.
+
+**Not tested:** Firefox, Safari, physical phones, real screen readers, real password managers.

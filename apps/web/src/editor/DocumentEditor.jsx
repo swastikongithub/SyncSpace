@@ -6,12 +6,14 @@ import { buildExtensions } from './extensions.js';
 import { bindPendingInk } from './pending-ink.js';
 import { Toolbar } from './Toolbar.jsx';
 
-/** How near the window's edges the cursor may get. The bars above the sheet cover its top. */
+/** How near the window's edges the cursor may get. The bars above the sheet cover its top, and a standing note its foot. */
 const clearOfBars = {
   get top() {
     return (document.querySelector('[data-doc-bar]')?.getBoundingClientRect().bottom ?? 0) + 16;
   },
-  bottom: 48,
+  get bottom() {
+    return (document.querySelector('.ss-notes')?.offsetHeight ?? 0) + 48;
+  },
   left: 0,
   right: 0,
 };

@@ -17,6 +17,7 @@ import { useAnnounce } from '../../ui/Announcer.jsx';
 import { Button } from '../../ui/Button.jsx';
 import { Dialog } from '../../ui/Dialog.jsx';
 import { Menu } from '../../ui/Menu.jsx';
+import { byKeyboard } from '../../ui/motion.js';
 import { Notice } from '../../ui/Notice.jsx';
 import { PlySheet } from '../../ui/Ply.jsx';
 import { RegistrationMark } from '../../ui/RegistrationMark.jsx';
@@ -25,6 +26,7 @@ import { HistoryPanel } from '../history/HistoryPanel.jsx';
 import { useWorkspaceContext } from '../shell/WorkspaceLayout.jsx';
 import { CopiesPanel } from './CopiesPanel.jsx';
 import { LoadingSheet, LockedState, NotOnDeviceState, SheetMessage } from './DocumentStates.jsx';
+import { StandingNote } from './StandingNote.jsx';
 import { VersionViewer } from './VersionViewer.jsx';
 
 const WIDE_QUERY = '(min-width: 80rem)';
@@ -107,24 +109,26 @@ function OpenDocument() {
   const [panel, setPanel] = useState(null);
   const [version, setVersion] = useState(null);
   const [notice, setNotice] = useState(null);
+  const historyButton = useRef(null);
   const [confirmTrash, setConfirmTrash] = useState(false);
   const [trashing, setTrashing] = useState(false);
 
   const onRecovery = useCallback(
-    ({ uploaded }) => {
-      setNotice({ kind: 'recovered', uploaded });
-      announce('Some offline text was removed by a collaborator’s deletion. Your offline copy was kept.', { urgent: true });
+    ({ stored, uploaded }) => {
+      setNotice({ kind: 'recovered', stored, uploaded });
+      announce(`A collaborator deleted some of the text you wrote offline.${stored ? ' Your copy from before is kept.' : ''}`, { urgent: true, visible: false });
       invalidate(`versions:${docId}`);
     },
     [announce, docId],
   );
   const onRestored = useCallback(
     (event) => {
-      setNotice({ kind: 'restored', by: event.by });
-      announce(`${event.by?.name ?? 'Someone'} restored an earlier version of this document.`);
       invalidate(`versions:${docId}`);
+      if (version && event.by?.id === auth.user.id) return; // restored from this very page, which says so itself
+      setNotice({ kind: 'restored', by: event.by });
+      announce(`${event.by?.name ?? 'Someone'} restored an earlier version of this document.`, { visible: false });
     },
-    [announce, docId],
+    [announce, docId, version, auth.user.id],
   );
 
   const { phase, session, state, hasStorage, takeOver } = useDocSession(docId, {
@@ -352,6 +356,16 @@ function OpenDocument() {
     </Button>
   );
 
+  const dismissNotice = () => {
+    setNotice(null);
+    if (byKeyboard()) editor?.commands.focus(); // back to the writing
+  };
+  const openHistory = () => {
+    setNotice(null);
+    setPanel('history');
+    historyButton.current?.focus(); // the note is gone, and this button closes the history again
+  };
+
   return (
     <main id="main" className="flex min-h-full flex-col">
       {/* In a short window (a phone on its side) the title's row slides under the header; the tools stay. */}
@@ -390,6 +404,7 @@ function OpenDocument() {
           </div>
           <PresenceStack people={people} />
           <Button
+            ref={historyButton}
             variant="tool"
             size="tool"
             onClick={() => setPanel(panel === 'history' ? null : 'history')}
@@ -439,36 +454,6 @@ function OpenDocument() {
                   {unsentHere ? `${pendingPhrase} on this device can’t be sent.` : 'This copy will no longer update.'}
                 </Notice>
               )}
-              {notice?.kind === 'recovered' && (
-                <Notice
-                  tone="carbon"
-                  role="alert"
-                  title="Some of your offline text was deleted by a collaborator"
-                  action={
-                    <Button size="sm" onClick={() => setPanel('history')}>
-                      Open history
-                    </Button>
-                  }
-                >
-                  While you were offline, someone deleted a passage you had edited.{' '}
-                  {notice.uploaded
-                    ? 'Your copy from before the merge is saved in History as “Offline copy before merge”.'
-                    : 'Your copy from before the merge is kept on this device and will be added to History when you’re online.'}
-                </Notice>
-              )}
-              {notice?.kind === 'restored' && (
-                <Notice
-                  tone="carbon"
-                  title={`${notice.by?.name ?? 'Someone'} restored an earlier version`}
-                  action={
-                    <Button size="sm" onClick={() => setNotice(null)}>
-                      Dismiss
-                    </Button>
-                  }
-                >
-                  The text before the restore is in History as “Before restoring…”, so the change can be undone.
-                </Notice>
-              )}
             </div>
           )}
 
@@ -514,6 +499,32 @@ function OpenDocument() {
             })}
           </div>
         </Dialog>
+      )}
+
+      {notice && ready && (
+        <StandingNote
+          title={
+            notice.kind === 'recovered' ? 'A collaborator deleted some of the text you wrote offline' : `${notice.by?.name ?? 'Someone'} restored an earlier version`
+          }
+          actions={
+            <>
+              <Button size="sm" variant="quiet" onClick={dismissNotice}>
+                Dismiss
+              </Button>
+              <Button size="sm" onClick={openHistory}>
+                Open history
+              </Button>
+            </>
+          }
+        >
+          {notice.kind === 'restored'
+            ? 'To undo it, restore “Before restoring…” from History.'
+            : notice.uploaded
+              ? `Your copy from before is in History: “Offline copy from ${auth.user.name}”.`
+              : notice.stored
+                ? 'Your copy from before is kept on this device, and is added to History when the server can be reached.'
+                : 'Your copy from before couldn’t be kept. History has the versions kept earlier.'}
+        </StandingNote>
       )}
 
       <Dialog

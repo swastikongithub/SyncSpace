@@ -539,8 +539,8 @@
   background: rgb(var(--scrim-ink) / calc(0.45 * var(--scrim, 1)));
 }
 
-/* A standing note at the bottom (session ended, new version) never hides the end of the page. */
-body:has(.ss-notes > [role='status']) {
+/* A standing note at the bottom (session ended, new version, news of the document) never hides the end of the page. */
+body:has(.ss-notes > :is([role='status'], [role='group'])) {
   padding-bottom: 5rem;
 }
 

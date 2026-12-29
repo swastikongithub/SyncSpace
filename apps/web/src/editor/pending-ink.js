@@ -11,13 +11,12 @@ import { Extension } from '@tiptap/core';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { ySyncPluginKey } from '@tiptap/y-tiptap';
-import { gsap, reducedMotion } from '../ui/motion.js';
+import { gsap, reducedMotion, TIME } from '../ui/motion.js';
 
 export const pendingInkKey = new PluginKey('syncspacePendingInk');
 
 /** How long a stored block must have been left alone before its mark dries. */
 const QUIET_MS = 600;
-const DRY_SECONDS = 0.4;
 
 /** `spec` is { edit, at } while wet, { drying: true } while fading out. */
 function mark(from, to, spec) {
@@ -190,8 +189,7 @@ export function bindPendingInk(editor, session) {
     const strength = { value: 1 };
     fade = gsap.to(strength, {
       value: 0,
-      duration: DRY_SECONDS,
-      ease: 'sine.inOut',
+      duration: TIME.panel,
       onUpdate: () => (rule.style.opacity = strength.value),
       onComplete: () => {
         if (editor.isDestroyed) return;

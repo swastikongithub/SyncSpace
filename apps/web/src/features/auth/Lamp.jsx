@@ -1,7 +1,7 @@
 // The lamp under the table's glass. A still light, painted by auth.css, is there from the first
 // paint; on a large screen the moving one (ShaderGradient, SignInLight.jsx) is fetched once the page
 // has loaded and the browser is idle, and fades in over it. Phones, reduced motion, data saver, no
-// WebGL, a failed download and a lost graphics context all keep the still one.
+// graphics chip, a failed download and a lost graphics context all keep the still one.
 import { Component, lazy, Suspense, useEffect, useState } from 'react';
 import { useTheme } from '../../app/theme.js';
 
@@ -10,10 +10,17 @@ const SignInLight = lazy(() => import('./SignInLight.jsx'));
 const ROOM = '(min-width: 64rem)';
 const RESTRAINT = ['(prefers-reduced-motion: reduce)', '(prefers-reduced-data: reduce)'];
 
-function hasWebGL() {
-  const gl = document.createElement('canvas').getContext('webgl2');
-  gl?.getExtension('WEBGL_lose_context')?.loseContext();
-  return Boolean(gl);
+const PROCESSOR = /swiftshader|llvmpipe|softpipe|software|basic render/i;
+
+/** A graphics chip that works. Drawn by the processor instead, the light would slow down typing. */
+function hasGraphicsChip() {
+  // Chrome hands out its software drawing even when asked not to, so its name is read as well.
+  const gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true });
+  if (!gl) return false;
+  const named = gl.getExtension('WEBGL_debug_renderer_info');
+  const drawnBy = gl.getParameter(named ? named.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
+  return !PROCESSOR.test(drawnBy);
 }
 
 /** True while this screen and this person's settings suit a moving light. */
@@ -51,7 +58,7 @@ class KeepStill extends Component {
 
 function MovingLight({ stir }) {
   const { theme } = useTheme();
-  const [works, setWorks] = useState(hasWebGL);
+  const [works, setWorks] = useState(hasGraphicsChip);
   if (!works) return null;
   return <SignInLight theme={theme} stir={stir} onLost={() => setWorks(false)} />;
 }

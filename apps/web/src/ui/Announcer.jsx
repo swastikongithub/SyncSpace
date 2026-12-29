@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CircleAlert, X } from 'lucide-react';
-import { gsap, reducedMotion, TIME, useGSAP } from './motion.js';
+import { byKeyboard, gsap, reducedMotion, TIME, useGSAP } from './motion.js';
 
 const AnnouncerContext = createContext(() => {});
 
@@ -32,6 +32,10 @@ function Toast({ toast, shown, onDismiss }) {
     },
     { dependencies: [shown] },
   );
+  function dismiss() {
+    if (byKeyboard()) gsap.set(ref.current, { autoAlpha: 0 });
+    onDismiss();
+  }
   // A phone's on-screen keyboard covers the bottom of the window: sit above it.
   useEffect(() => {
     const viewport = window.visualViewport;
@@ -69,7 +73,7 @@ function Toast({ toast, shown, onDismiss }) {
         {toast?.urgent && (
           <button
             type="button"
-            onClick={onDismiss}
+            onClick={dismiss}
             aria-label="Dismiss message"
             className="pointer-events-auto -my-2 -mr-2.5 grid h-10 w-10 flex-none place-items-center rounded-md text-graphite hover:bg-ink/6 hover:text-ink active:bg-ink/10"
           >

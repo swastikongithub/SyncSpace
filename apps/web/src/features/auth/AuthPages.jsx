@@ -15,8 +15,8 @@ import { LitTable } from './LitTable.jsx';
 import { ANSWER_MS, checkForm, createAuthStage, describeFailure, describeSilence, formProgress, leavesDoubt, safeNext } from './registration.js';
 import './auth.css';
 
-/** The copy slides into line, and the app opens. No longer than the slide itself. */
-const intoLine = () => new Promise((resolve) => setTimeout(resolve, reducedMotion() ? 0 : TIME.register * 1000));
+/** The copy slides into line, and the app opens. No longer than the slide itself, and at once after Enter. */
+const intoLine = () => new Promise((resolve) => setTimeout(resolve, byKeyboard() || reducedMotion() ? 0 : TIME.register * 1000));
 
 export function usePageTitle(title) {
   useEffect(() => {
@@ -159,7 +159,7 @@ function useTabMotion(sheet, mode) {
         const id = part.dataset.part;
         if (id === 'paper') moving.fromTo(part, { scaleY: from.paper.height / to.paper.height }, { scaleY: 1 }, 0);
         else if (from[id]) moving.fromTo(part, { y: from[id].top - to[id].top }, { y: 0 }, 0);
-        else moving.fromTo(part, { opacity: 0 }, { opacity: 1, duration: TIME.panel, ease: 'none' }, 0.06);
+        else moving.fromTo(part, { opacity: 0, y: 8 }, { opacity: 1, y: 0 }, 0);
       }
     },
     { dependencies: [mode], scope: sheet },

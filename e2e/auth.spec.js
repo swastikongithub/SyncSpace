@@ -52,22 +52,28 @@ async function audit(page, label) {
   expect(results.violations.map((violation) => `${violation.id}: ${violation.help}`), label).toEqual([]);
 }
 
+/** The browser of the tests draws 3D with the processor; the light then stays still, unless told otherwise. */
+const withGraphicsChip = (page) =>
+  page.addInitScript(() => {
+    const { getParameter } = WebGL2RenderingContext.prototype;
+    WebGL2RenderingContext.prototype.getParameter = function named(name) {
+      const UNMASKED_RENDERER_WEBGL = 0x9246;
+      return name === UNMASKED_RENDERER_WEBGL ? 'A graphics chip' : getParameter.call(this, name);
+    };
+  });
+
 test.describe('the light', () => {
-  test('moves as the form is filled in, and draws nothing once it has settled', async ({ page }) => {
+  test('moves when the page changes, never while typing, and draws nothing once it has settled', async ({ page }) => {
+    await withGraphicsChip(page);
     await page.goto('/signin');
     await expect(light(page)).toHaveAttribute('data-frames', /\d+/, { timeout: 30_000 });
     await expectSettled(page);
 
     const before = await frames(page);
-    await email(page).fill('someone@home.example');
-    await expect.poll(() => frames(page)).toBeGreaterThan(before);
-    await expectSettled(page);
-
-    // A letter more finishes nothing, so nothing moves.
-    const settled = await frames(page);
-    await email(page).pressSequentially('x');
+    await email(page).pressSequentially('someone@home.example');
+    await password(page).pressSequentially('a fake one');
     await page.waitForTimeout(400);
-    expect(await frames(page)).toBe(settled);
+    expect(await frames(page)).toBe(before);
 
     // It never takes a drag or a click.
     expect(await page.evaluate(() => document.elementsFromPoint(20, innerHeight - 20).some((element) => element.tagName === 'CANVAS'))).toBe(false);
@@ -84,6 +90,7 @@ test.describe('the light', () => {
 
   test('a lost graphics context leaves the still light and a working form', async ({ page, request }) => {
     const who = await existingAccount(request, 'Lost');
+    await withGraphicsChip(page);
     await page.goto('/signin');
     await expect(light(page)).toHaveAttribute('data-frames', /\d+/, { timeout: 30_000 });
     await light(page).evaluate((element) => element.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
@@ -105,6 +112,7 @@ test.describe('the light', () => {
     ['reduced motion', (page) => page.emulateMedia({ reducedMotion: 'reduce' })],
     ['data saver', (page) => page.addInitScript(saveData)],
     ['no WebGL', (page) => page.addInitScript(noWebGL)],
+    ['3D drawn by the processor', () => {}],
   ]) {
     test(`with ${who} it stands still`, async ({ page }) => {
       const fetched = [];
@@ -196,12 +204,13 @@ test.describe('the two tabs', () => {
       };
       window.dispatchEvent(new PointerEvent('pointerdown'));
       document.querySelector('.ss-sheet-tab:not([aria-current])').click();
-      // One frame for the page to change, then everything within the movement's 240 ms.
-      requestAnimationFrame(() => {
+      // As soon as the new form is there, everything within the movement's 240 ms.
+      requestAnimationFrame(function fill() {
+        if (!document.querySelector('[name="name"]')) return requestAnimationFrame(fill);
         type('name', name);
         type('email', address);
         type('password', secret);
-        requestAnimationFrame(() => document.querySelector('.ss-auth-submit').click());
+        return requestAnimationFrame(() => document.querySelector('.ss-auth-submit').click());
       });
     }, who);
     await page.waitForURL(/\/w(\/|$)/);

@@ -120,13 +120,13 @@ Shared motion is GSAP (`src/ui/motion.js`), and every movement starts from where
 | What | Time | Movement |
 |---|---|---|
 | Copies slipping out of line or back (the marks, the pile, a document's sheet in the list) | 240 ms | The only movement nobody asked for. A copy slips at once when it is cut off, or once an edit has waited a second; never for each keystroke. It comes back when everything is stored, and is violet until it lies in line again |
-| Wet ink drying | 400 ms | Fades, all marks together, 600 ms after the last edit in the paragraph |
+| Wet ink drying | 200 ms | Fades, all marks together, 600 ms after the last edit in the paragraph |
 | A menu | 140 ms in, 100 ms out; at once from the keyboard | Grows from the corner nearest its button, upwards when there is no room below, so the page never moves to show it |
 | A dialog | 200 ms in, closes at once | Fades in with an 8 px rise; the shade fades with it |
 | The message at the bottom | 200 ms in, 140 ms out | Rises, and leaves the way it came |
-| This device's copy on the sign-in table | 600 ms part of the way in, 240 ms into line, 720 ms out and back | One step for each field finished; the server's answer |
+| This device's copy on the sign-in table | 600 ms part of the way in, 240 ms into line, 360 ms out and back | One step for each field finished; the server's answer |
 | The tabs of the sign-in sheet | 240 ms | What both forms share slides to its place |
-| The light under the sign-in table | 4.5 s, then still | Moves after a change, and draws nothing at rest |
+| The light under the sign-in table | 4.5 s, then still | Moves when the page opens, the tab changes or the server answers; never while you type, and only with a graphics chip |
 
 Anything opened from the keyboard, menus and every dialog included, appears at once, and a menu closed from it goes at once. Buttons answer a press immediately, with no transition. With `prefers-reduced-motion: reduce`, copies jump to their place and the rest only fades. The devices on the landing page have a spring of their own, driven by GSAP (see [landing-page-design.md](landing-page-design.md)).
 
@@ -159,7 +159,7 @@ The owner asked for this on 2026-12-28. Before, the form stood beside a halftone
 | Moment | The table | The words |
 |---|---|---|
 | Signed out | This device's copy lies out of line | "Not signed in on this device" |
-| Filling the form | It comes at most half way in, one step for each field finished; the light stirs, then rests | |
+| Filling the form | It comes at most half way in, one step for each field finished; the light stays still | |
 | Signing in | Further in | "Signing in…" |
 | Success | Into line, and the app opens | "In step with the server", button "Signed in" |
 | Failure | Out, and back to where it rests | The problem, below the button, so nothing moves under a finger |
@@ -172,7 +172,7 @@ Rejected: the split-screen template (brand gradient, testimonial, logo strip), f
 
 **Technology.**
 
-- The light (`Lamp.jsx`, `SignInLight.jsx`) is fetched once the page is idle, only on windows at least 64 rem wide, and never with reduced motion, data saver or without WebGL 2; the CSS light is there from the first paint and stays otherwise. It moves for 4.5 seconds after a change, then draws nothing (an e2e test asserts it).
+- The light (`Lamp.jsx`, `SignInLight.jsx`) is fetched once the page is idle, only on windows at least 64 rem wide, and never with reduced motion, data saver, or without a graphics chip that works (drawn by the processor, it slowed down typing); the CSS light is there from the first paint and stays otherwise. It moves for 4.5 seconds after a change, then draws nothing (an e2e test asserts it).
 - ShaderGradient's shader goes beyond the colours it is given, so they are softened first; words on the glass keep at least 5.8 : 1 while it moves, in both themes.
 - What the page knows (how far the form is, where the copy lies, what to say when an attempt fails) is pure functions in `registration.js`, unit-tested.
 - The success moment holds the session change: `signIn`/`register` take a `beforeCommit` step, awaited after the server accepts and before the tab switches user, because that switch remounts the whole router. It lasts 240 ms, as long as the slide into line.

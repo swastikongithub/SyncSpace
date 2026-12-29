@@ -51,7 +51,7 @@ export function LitTable({ stage }) {
         gsap.killTweensOf(copy.current);
         gsap.timeline({ defaults: { overwrite: 'auto' } })
           .to(copy.current, { xPercent: pose.xPercent * 1.5, yPercent: pose.yPercent * 1.5, rotation: pose.rotation * 1.5, duration: 0.12 })
-          .to(copy.current, settle);
+          .to(copy.current, { ...settle, duration: TIME.register });
       } else {
         gsap.to(copy.current, settle);
       }
@@ -61,7 +61,8 @@ export function LitTable({ stage }) {
 
   return (
     <figure className="ss-table" data-phase={phase} data-mode={mode}>
-      <Lamp stir={`${mode} ${phase} ${progress}`} />
+      {/* Not for each field finished: nothing heavy is drawn while someone types. */}
+      <Lamp stir={`${mode} ${phase}`} />
       <div className="ss-table-plane" aria-hidden="true">
         <div className="ss-table-page ss-table-page--server">
           <span className="ss-table-tab">{mode === 'invite' && from ? from : 'Server'}</span>

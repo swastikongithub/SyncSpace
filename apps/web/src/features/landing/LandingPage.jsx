@@ -245,7 +245,7 @@ export function LandingPage() {
             <h2 id="start-title" className="ss-h2">
               Start with one page
             </h2>
-            <p>Create an account, name a workspace, and give each person you write with a link of their own.</p>
+            <p>Create an account and name a workspace, the place for your documents. Then give each person you write with a link of their own.</p>
             <ButtonLink to="/register" variant="primary">
               Create an account
             </ButtonLink>

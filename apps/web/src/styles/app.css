@@ -32,10 +32,10 @@
   descent-override: 29.1%;
   line-gap-override: 0%;
 }
-/* The landing page's headline (540): letters drawn for large sizes are wider. */
+/* Large headings (the landing page, 540 and 560; the sign-in pages, 560): letters drawn for large sizes are wider. */
 @font-face {
   font-family: 'Writing Fallback';
-  font-weight: 500 559;
+  font-weight: 500 560;
   src: local('Georgia');
   size-adjust: 110.3%;
   ascent-override: 107%;
@@ -44,7 +44,7 @@
 }
 @font-face {
   font-family: 'Writing Fallback';
-  font-weight: 560 900;
+  font-weight: 561 900;
   src: local('Georgia Bold');
   size-adjust: 95.8%;
   ascent-override: 123.2%;

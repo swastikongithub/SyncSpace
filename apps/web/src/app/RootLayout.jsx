@@ -2,9 +2,10 @@ import { lazy, Suspense } from 'react';
 import { Navigate, Outlet, ScrollRestoration, useLocation, useRouteError } from 'react-router';
 import { deviceMemory } from '../lib/device-memory.js';
 import { SessionEndedDialog } from '../features/account/SessionEndedDialog.jsx';
+import { usePageTitle } from '../features/auth/AuthPages.jsx';
 import { LandingPage } from '../features/landing/LandingPage.jsx';
 import { Brand } from '../ui/Brand.jsx';
-import { ButtonLink } from '../ui/Button.jsx';
+import { Button, ButtonLink } from '../ui/Button.jsx';
 import { useAuth } from './auth.jsx';
 import { UpdatePrompt } from './UpdatePrompt.jsx';
 
@@ -30,19 +31,28 @@ export function RootLayout() {
   );
 }
 
-/** A quiet full-page state on the desk (loading, not found, errors). */
+/**
+ * A quiet full-page state on the desk (loading, not found, errors). The name and the sheet lie where
+ * they do on the workspaces page, so what follows takes their place without a jump.
+ */
 export function DeskMessage({ title, children, action }) {
   return (
-    <main id="main" className="grid min-h-dvh place-items-center bg-desk px-5 py-10">
-      <div className="flex w-full max-w-md flex-col items-start gap-5">
-        <Brand />
-        <div className="w-full rounded-sheet bg-sheet p-6 shadow-sheet">
-          <h1 className="text-xl font-bold">{title}</h1>
-          {children && <div className="mt-2 text-graphite">{children}</div>}
-          {action && <div className="mt-5 flex flex-wrap gap-2">{action}</div>}
+    <div className="min-h-dvh bg-desk">
+      <header className="border-b border-rule">
+        <div className="flex h-14 items-center px-2 max-sm:pl-[17px] sm:px-4">
+          <Brand />
         </div>
-      </div>
-    </main>
+      </header>
+      <main id="main" className="mx-auto max-w-3xl px-4 py-6 sm:px-8 sm:py-8">
+        <div className="rounded-sheet bg-sheet px-4 py-5 shadow-sheet sm:px-8 sm:py-7">
+          <h1 className="text-2xl font-bold">{title}</h1>
+          {children && <div className="mt-1 text-graphite">{children}</div>}
+          {action && (
+            <div className="mt-5 flex flex-wrap gap-2 max-[14rem]:*:h-auto max-[14rem]:*:min-h-11 max-[14rem]:*:whitespace-normal max-[14rem]:*:py-2">{action}</div>
+          )}
+        </div>
+      </main>
+    </div>
   );
 }
 
@@ -75,9 +85,18 @@ export function Home() {
 }
 
 export function NotFound() {
+  const { user } = useAuth();
+  usePageTitle('SyncSpace: nothing at this address');
   return (
-    <DeskMessage title="There’s nothing at this address" action={<ButtonLink to="/" variant="primary">Go to your workspaces</ButtonLink>}>
-      The link may be mistyped, or the page may have moved.
+    <DeskMessage
+      title="There’s nothing at this address"
+      action={
+        <ButtonLink to={user ? '/w' : '/'} variant="primary">
+          {user ? 'Open your workspaces' : 'Go to SyncSpace'}
+        </ButtonLink>
+      }
+    >
+      Part of the link may be missing or mistyped.
     </DeskMessage>
   );
 }
@@ -98,9 +117,9 @@ export function RouteError() {
             : 'Something went wrong on this page'
       }
       action={
-        <button type="button" onClick={() => window.location.reload()} className="font-semibold text-carbon underline underline-offset-2">
+        <Button variant="primary" onClick={() => window.location.reload()}>
           Reload the page
-        </button>
+        </Button>
       }
     >
       {offlineChunk

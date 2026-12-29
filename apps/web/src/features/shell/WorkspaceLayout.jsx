@@ -35,7 +35,7 @@ export function WorkspaceLayout() {
           <>
             {!missing && <Button onClick={workspace.reload}>Try again</Button>}
             <ButtonLink to="/w" variant="primary">
-              See your workspaces
+              Open your workspaces
             </ButtonLink>
           </>
         }

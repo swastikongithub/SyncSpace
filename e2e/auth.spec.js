@@ -141,7 +141,7 @@ test.describe('the two tabs', () => {
     await expect(page).toHaveURL(/\/register\?next=%2Fw$/);
     await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
     await expect(account(page).getByRole('link', { name: 'Create account' })).toHaveAttribute('aria-current', 'page');
-    await expect(table(page)).toContainText('No account on this device yet');
+    await expect(table(page)).toContainText('Not signed in on this device');
     await expect(email(page)).toHaveValue('ana@home.example');
     await expect(password(page), 'a new password is another password').toHaveValue('');
 
@@ -436,6 +436,50 @@ test.describe('answers', () => {
     await page.goto('/signin');
     await expect(page.getByText('Your session ended.')).toBeVisible();
     await expect(email(page)).toHaveValue(who.email);
+  });
+
+  test('signing in again on top of the page tells a silent server and a lost connection from a wrong password', async ({ page, context }) => {
+    const who = person('Silence');
+    await register(page, who);
+    await page.getByLabel('Workspace name').fill('Quiet');
+    await context.clearCookies();
+    await page.getByRole('button', { name: 'Create workspace' }).click();
+    const ended = page.getByRole('dialog', { name: 'Your session ended' });
+    const field = ended.getByLabel('Password');
+    await field.press('Enter');
+    await expect(ended.getByText('Enter your password.')).toBeVisible();
+    await field.fill(who.password);
+    const button = ended.getByRole('button', { name: 'Sign in' });
+    await expect(ended).toHaveCSS('transform', 'none'); // It has arrived.
+    const before = await button.boundingBox();
+
+    await context.setOffline(true);
+    await field.press('Enter');
+    await expect(ended.getByRole('alert')).toContainText('You’re offline, so nothing was sent.');
+    await context.setOffline(false);
+
+    await page.route('**/api/auth/login', () => {});
+    await field.press('Enter');
+    await expect(ended.getByRole('button', { name: 'Signing in…' })).toBeVisible();
+    await expect(ended.getByRole('alert')).toContainText('SyncSpace hasn’t answered.', { timeout: 15_000 });
+    // It is not the password's fault, and it moves nothing.
+    await expect(field).not.toHaveAttribute('aria-invalid');
+    await expect(field).toHaveValue(who.password);
+    const again = ended.getByRole('button', { name: 'Try again' });
+    expect(await again.boundingBox()).toEqual(before);
+
+    // As low as a phone's window with its keyboard up: the words are still in sight.
+    await page.setViewportSize({ width: 390, height: 400 });
+    await context.setOffline(true);
+    await again.click();
+    await expect(ended.getByRole('alert')).toContainText('You’re offline');
+    await expect(ended.getByRole('alert')).toBeInViewport({ ratio: 1 });
+    await context.setOffline(false);
+
+    await page.unroute('**/api/auth/login');
+    await again.click();
+    await expect(ended).toBeHidden();
+    await expect(page.getByLabel('Workspace name')).toHaveValue('Quiet');
   });
 
   test('an old answer about the session never undoes a new sign-in', async ({ page, request }) => {

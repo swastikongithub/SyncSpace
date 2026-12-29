@@ -115,7 +115,7 @@ function Device({ network, device, name, shortName, colour }) {
       <Button
         size="sm"
         variant={online ? 'outline' : 'primary'}
-        className="h-auto min-h-11 self-start whitespace-normal py-2 sm:min-h-10"
+        className="h-auto min-h-11 self-start py-2 sm:min-h-10"
         onClick={() => {
           network.setOnline(device, !online);
           announce(online ? `${name} is offline. Edits stay on it.` : `${name} reconnected. Its copy merged with the server.`, { visible: false });
@@ -135,7 +135,7 @@ export default function ReplicaDemo({ network }) {
   const [, rerender] = useReducer((n) => n + 1, 0);
   useEffect(() => network.subscribe(rerender), [network]);
   return (
-    <div className="grid gap-4 sm:grid-cols-2 sm:items-start lg:grid-cols-1">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:items-start lg:grid-cols-1">
       <Device network={network} device="laptop" name="Your laptop" shortName="your laptop" colour="var(--carbon)" />
       <Device network={network} device="phone" name="Ana’s phone" shortName="Ana’s phone" colour="var(--ply-rose-ink)" />
       <p className="text-graphite sm:col-span-full">

@@ -27,6 +27,11 @@
   background: var(--glass);
   color: var(--ink);
 }
+/* The room a standing note takes at the end of a page (app.css) is lit too. */
+body:has(.ss-notes > [role='status']) .ss-auth {
+  margin-bottom: -5rem;
+  padding-bottom: 5rem;
+}
 :root[data-theme='dark'] .ss-auth {
   --lamp-1: #5a4bd0;
   --lamp-2: #17142a;
@@ -45,12 +50,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  padding: 0.75rem 1rem;
-}
-/* As easy to press as it is to read: 44 px high, looking the same. */
-.ss-auth-bar > a {
-  min-height: 2.75rem;
+  gap: min(1rem, 1.5vw);
+  padding: 0.75rem min(1rem, 5vw);
 }
 
 .ss-auth-main {

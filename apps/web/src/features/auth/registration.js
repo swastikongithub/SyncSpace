@@ -41,7 +41,7 @@ export function describeTable({ mode, phase, title }) {
   if (mode === 'invite') return phase === 'busy' ? 'Joining…' : phase === 'success' ? 'You’ve joined' : title ? 'You haven’t joined yet' : null;
   if (phase === 'busy') return mode === 'register' ? 'Creating your account…' : 'Signing in…';
   if (phase === 'success') return 'In step with the server';
-  return mode === 'register' ? 'No account on this device yet' : 'Not signed in on this device';
+  return 'Not signed in on this device';
 }
 
 /** What can be seen to be wrong before asking the server, in the server's own words. */

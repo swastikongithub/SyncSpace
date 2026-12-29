@@ -1,34 +1,48 @@
 import { useRef, useState } from 'react';
 import { useAuth } from '../../app/auth.jsx';
 import { useLocalData } from '../../app/local-data.jsx';
-import { ApiError, fieldError } from '../../lib/api.js';
+import { ApiError } from '../../lib/api.js';
 import { Button } from '../../ui/Button.jsx';
 import { Dialog } from '../../ui/Dialog.jsx';
+import { Notice } from '../../ui/Notice.jsx';
 import { RegistrationMark } from '../../ui/RegistrationMark.jsx';
 import { SteadyLabel } from '../../ui/SteadyLabel.jsx';
 import { TextField } from '../../ui/TextField.jsx';
+import { ANSWER_MS, checkForm, describeFailure, leavesDoubt } from '../auth/registration.js';
 
 function ReauthenticateForm({ email, onDismiss }) {
   const auth = useAuth();
   const field = useRef(null);
   const [password, setPassword] = useState('');
-  const [error, setError] = useState(null);
+  // `password`: said beside the field, because the password is what is wrong. `message`: anything
+  // else, below the buttons, so it moves nothing. `again`: the same details may work.
+  const [problem, setProblem] = useState(null);
   const [busy, setBusy] = useState(false);
 
   async function submit(event) {
     event.preventDefault();
     if (busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await auth.signIn({ email, password }, { signal: AbortSignal.timeout(10_000) });
-    } catch (failure) {
-      if (!(failure instanceof ApiError)) setError('SyncSpace could not be reached. Check your connection and try again.');
-      else if (failure.code === 'invalid_credentials') setError('That password doesn’t match this account.');
-      else setError(fieldError(failure, 'password') ?? failure.message);
-      setBusy(false);
+    const wrong = (words) => {
+      setProblem({ password: words });
       field.current?.select();
+    };
+    const missing = checkForm('signin', { email, password })?.password;
+    if (missing) return wrong(missing);
+    if (navigator.onLine === false) return setProblem({ message: 'You’re offline, so nothing was sent. Connect, then try again.', offline: true, again: true });
+
+    setBusy(true);
+    setProblem(null);
+    const signal = AbortSignal.timeout(ANSWER_MS);
+    try {
+      await auth.signIn({ email, password }, { signal });
+    } catch (failure) {
+      setBusy(false);
+      const { fields, message } = describeFailure('signin', failure);
+      if (failure instanceof ApiError && failure.code === 'invalid_credentials') wrong('That password doesn’t match this account.');
+      else if (fields?.password) wrong(fields.password);
+      else setProblem({ message: signal.aborted ? 'SyncSpace hasn’t answered. Try again, or keep working and sign in later.' : message, again: leavesDoubt(failure) });
     }
+    return undefined;
   }
 
   return (
@@ -45,7 +59,7 @@ function ReauthenticateForm({ email, onDismiss }) {
         autoComplete="current-password"
         value={password}
         onChange={(event) => setPassword(event.target.value)}
-        error={error}
+        error={problem?.password}
         autoFocus
       />
       <div className="flex flex-wrap justify-end gap-2">
@@ -54,9 +68,10 @@ function ReauthenticateForm({ email, onDismiss }) {
         </Button>
         <Button type="submit" variant="primary" aria-disabled={busy || undefined}>
           <SteadyLabel
-            show={busy ? 'busy' : 'signIn'}
+            show={busy ? 'busy' : problem?.again ? 'again' : 'signIn'}
             labels={{
               signIn: 'Sign in',
+              again: 'Try again',
               busy: (
                 <>
                   <RegistrationMark state="sending" size={18} tone="current" /> Signing in…
@@ -66,6 +81,11 @@ function ReauthenticateForm({ email, onDismiss }) {
           />
         </Button>
       </div>
+      {problem?.message && (
+        <Notice tone={problem.offline ? 'caution' : 'error'} role="alert">
+          {problem.message}
+        </Notice>
+      )}
     </form>
   );
 }
@@ -85,6 +105,7 @@ function ExpiredSession({ email }) {
             : 'Nothing is lost. Until you sign in again, what you write is saved on this device only, and nobody else sees it.'
         }
         size="sm"
+        placement="top"
       >
         <ReauthenticateForm email={email} onDismiss={() => setDismissed(true)} />
       </Dialog>

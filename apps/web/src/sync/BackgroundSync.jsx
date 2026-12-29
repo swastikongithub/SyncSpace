@@ -4,7 +4,9 @@ import { useAuth } from '../app/auth.jsx';
 import { useLocalData } from '../app/local-data.jsx';
 import { acquireDocLock } from '../lib/doc-lock.js';
 import { useOnline } from '../lib/online.js';
+import { useAnnounce } from '../ui/Announcer.jsx';
 import { isDocumentBusy, registerBackground } from './handoff.js';
+import { keepRecovery } from './recoveries.js';
 
 const PER_DOCUMENT_TIMEOUT_MS = 30_000;
 const RETRY_BUSY_MS = 3_000;
@@ -18,7 +20,7 @@ function socketUrl(docId) {
  * Connects a headless session and resolves once nothing is pending, it can't progress, or an
  * editor opens the document (which then takes over the local copy).
  */
-async function syncOne({ docId, userId, store }) {
+async function syncOne({ docId, userId, store, onRecovery }) {
   const key = `syncspace:${userId}:${docId}`;
   if (isDocumentBusy(key)) return 'busy';
   const lock = await acquireDocLock(key, { exclusive: true });
@@ -31,6 +33,7 @@ async function syncOne({ docId, userId, store }) {
     storage: store.forSession(),
     network: browserNetwork(window),
   });
+  session.on('recovery', async ({ state }) => onRecovery(await keepRecovery(store, docId, state)));
   let finish;
   const outcome = new Promise((resolve) => {
     finish = resolve;
@@ -74,6 +77,7 @@ export function BackgroundSync() {
   const { user, status } = useAuth();
   const { store, pendingDocs, refresh } = useLocalData();
   const online = useOnline();
+  const announce = useAnnounce();
   const running = useRef(false);
   const [attempt, setAttempt] = useState(0);
   const pendingKey = pendingDocs.map((meta) => `${meta.docId}:${meta.pending}`).join(',');
@@ -87,7 +91,19 @@ export function BackgroundSync() {
       try {
         for (const meta of pendingDocs) {
           if (!navigator.onLine) break;
-          const result = await syncOne({ docId: meta.docId, userId: user.id, store }).catch(() => 'failed');
+          const result = await syncOne({
+            docId: meta.docId,
+            userId: user.id,
+            store,
+            // Nobody has this document open to see it go.
+            onRecovery: ({ stored, uploaded }) =>
+              announce(
+                `A collaborator deleted some of the text you wrote offline in “${meta.title || 'Untitled'}”.${
+                  uploaded ? ' Your copy from before is in its History.' : stored ? ' Your copy from before is kept on this device.' : ''
+                }`,
+                { urgent: true },
+              ),
+          }).catch(() => 'failed');
           if (result === 'busy') busy = true;
         }
       } finally {

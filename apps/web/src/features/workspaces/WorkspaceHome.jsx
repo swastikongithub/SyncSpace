@@ -6,13 +6,14 @@ import { useAuth } from '../../app/auth.jsx';
 import { useLocalData } from '../../app/local-data.jsx';
 import { NetworkError } from '../../lib/api.js';
 import { useOnline } from '../../lib/online.js';
-import { clockTime, sameDay, shortDateTime, timeAgo } from '../../lib/time.js';
-import { Button, ButtonLink } from '../../ui/Button.jsx';
-import { Notice } from '../../ui/Notice.jsx';
+import { savedAtText, timeAgo } from '../../lib/time.js';
+import { ButtonLink } from '../../ui/Button.jsx';
 import { PlyChip } from '../../ui/Ply.jsx';
 import { ActivitySentence } from '../activity/describe.jsx';
+import { usePageTitle } from '../auth/AuthPages.jsx';
 import { useActivity, useDocuments, useMembers, useRetryOnline } from '../data.js';
 import { NewDocumentButton } from '../documents/NewDocumentButton.jsx';
+import { NotLoaded, whenItComes } from '../shell/NotLoaded.jsx';
 import { useWorkspaceContext } from '../shell/WorkspaceLayout.jsx';
 import { COVERING_LINK, Sheet, SheetStack } from './SheetStack.jsx';
 
@@ -116,9 +117,10 @@ function DocumentStack({ workspaceId, documents, reachable }) {
 
 function ActivityFeed({ workspaceId }) {
   const activity = useActivity(workspaceId);
+  const online = useOnline();
   useRetryOnline(activity);
   if (activity.status === 'error' && !activity.data) {
-    return <p className="text-sm text-graphite">{activity.error instanceof NetworkError ? 'It appears when you’re online.' : 'It couldn’t be loaded.'}</p>;
+    return <p className="text-sm text-graphite">{activity.error instanceof NetworkError ? `It appears ${whenItComes(online)}.` : 'It couldn’t be loaded.'}</p>;
   }
   if (!activity.data) return <p className="text-sm text-graphite">Loading…</p>;
   if (activity.data.length === 0) return <p className="text-sm text-graphite">Nothing has happened here yet.</p>;
@@ -140,6 +142,7 @@ const PEOPLE_SHOWN = 6;
 
 function People({ workspace, role }) {
   const members = useMembers(workspace.id);
+  const online = useOnline();
   useRetryOnline(members);
   const count = members.data?.length ?? workspace.memberCount;
   const shown = Math.min(count, PEOPLE_SHOWN);
@@ -149,7 +152,7 @@ function People({ workspace, role }) {
         {count === 1 ? '1 person' : `${count} people`}
       </h2>
       {members.status === 'error' && !members.data ? (
-        <p className="text-sm text-graphite">{members.error instanceof NetworkError ? 'Their names appear when you’re online.' : 'Their names couldn’t be loaded.'}</p>
+        <p className="text-sm text-graphite">{members.error instanceof NetworkError ? `Their names appear ${whenItComes(online)}.` : 'Their names couldn’t be loaded.'}</p>
       ) : (
         // Their places are kept while the names load, so nothing below moves.
         <ul aria-busy={!members.data} className="flex flex-col gap-2" style={{ minHeight: `${shown * 1.75 - 0.5}rem` }}>
@@ -170,12 +173,13 @@ function People({ workspace, role }) {
 
 /**
  * Edits kept on this device are sent in the background. The server works out a document's title and
- * first words a moment after storing them, so the list is asked for again after that.
+ * first words a moment after storing them, so the list is asked for again after that, and also
+ * when it is opened from elsewhere in the app: perhaps from a document that was just written in.
  */
 function useFreshAfterSync(documents) {
   const { pendingDocs } = useLocalData();
   const waiting = pendingDocs.length;
-  const before = useRef(waiting);
+  const before = useRef(documents.data ? Infinity : waiting);
   const reload = useEffectEvent(() => void documents.reload());
   useEffect(() => {
     const stored = waiting < before.current;
@@ -192,9 +196,6 @@ const ROLE_NOTE = {
   viewer: 'You’re a viewer: you can read them, not edit.',
 };
 
-/** When a saved list was saved: the time, with the day unless that is today. */
-const savedAtText = (time) => (sameDay(time, Date.now()) ? clockTime(time) : shortDateTime(time));
-
 export function WorkspaceHome() {
   const { workspaceId } = useParams();
   const { workspace, role, fromDevice } = useWorkspaceContext();
@@ -202,6 +203,7 @@ export function WorkspaceHome() {
   const online = useOnline();
   useRetryOnline(documents);
   useFreshAfterSync(documents);
+  usePageTitle(workspace ? `${workspace.name} - SyncSpace` : 'SyncSpace');
 
   if (!workspace) {
     return (
@@ -241,14 +243,8 @@ export function WorkspaceHome() {
           </div>
         </div>
 
-        {failed && documents.error instanceof NetworkError ? (
-          <Notice tone="caution" title="This list isn’t on this device yet">
-            {online ? 'The server can’t be reached. ' : ''}Your documents appear here once you’re connected.
-          </Notice>
-        ) : failed ? (
-          <Notice tone="error" role="alert" title="The documents couldn’t be loaded" action={<Button onClick={documents.reload}>Try again</Button>}>
-            {documents.error.message}
-          </Notice>
+        {failed ? (
+          <NotLoaded resource={documents} offline="This list isn’t on this device yet" failed="The documents couldn’t be loaded" />
         ) : count === 0 && (list || !fromDevice) ? (
           <div className="rounded-sheet bg-sheet px-5 py-6 shadow-sheet sm:px-6">
             <h2 className="text-lg font-bold">No documents yet</h2>

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect } from 'react';
+import { useEffect } from 'react';
 import { Outlet, useMatch, useOutletContext, useParams } from 'react-router';
 import { useAuth } from '../../app/auth.jsx';
 import { DeskMessage } from '../../app/RootLayout.jsx';
@@ -23,15 +23,6 @@ export function WorkspaceLayout() {
   useEffect(() => {
     if (workspace.data && user) deviceMemory.setLastWorkspace(user.id, workspaceId);
   }, [workspace.data, user, workspaceId]);
-
-  // The scrollbar's place is kept, so the header stays still when a list grows past the window.
-  useLayoutEffect(() => {
-    const { style } = document.documentElement;
-    style.overflowY = 'scroll';
-    return () => {
-      style.overflowY = '';
-    };
-  }, []);
 
   if (workspace.status === 'error' && !workspace.data) {
     const missing = workspace.error instanceof ApiError && workspace.error.status === 404;

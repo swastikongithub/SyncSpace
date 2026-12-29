@@ -2,17 +2,16 @@ import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { useAuth } from '../../app/auth.jsx';
-import { DeskMessage } from '../../app/RootLayout.jsx';
 import { api, fieldError, NetworkError } from '../../lib/api.js';
 import { deviceMemory } from '../../lib/device-memory.js';
 import { invalidate } from '../../lib/resource.js';
-import { shortDateTime } from '../../lib/time.js';
-import { Brand } from '../../ui/Brand.jsx';
-import { ThemeMenu } from '../../ui/ThemeMenu.jsx';
+import { savedAtText } from '../../lib/time.js';
 import { Button, ButtonLink } from '../../ui/Button.jsx';
 import { TextField } from '../../ui/TextField.jsx';
+import { usePageTitle } from '../auth/AuthPages.jsx';
 import { useRetryOnline, useWorkspaces } from '../data.js';
-import { AccountMenu } from '../shell/AppHeader.jsx';
+import { AppHeader } from '../shell/AppHeader.jsx';
+import { NotLoaded } from '../shell/NotLoaded.jsx';
 import { COVERING_LINK, Sheet, SheetStack } from './SheetStack.jsx';
 
 function CreateWorkspaceForm({ autoFocus }) {
@@ -52,8 +51,8 @@ function CreateWorkspaceForm({ autoFocus }) {
           {error instanceof NetworkError ? 'Creating a workspace needs a connection.' : error.message}
         </p>
       )}
-      <Button type="submit" variant="primary" busy={busy} className="self-start max-[14rem]:h-auto max-[14rem]:min-h-11 max-[14rem]:whitespace-normal max-[14rem]:py-2">
-        {busy ? 'Creating…' : 'Create workspace'}
+      <Button type="submit" variant="primary" busy={busy} busyLabel="Creating…" className="self-start max-[14rem]:h-auto max-[14rem]:min-h-11 max-[14rem]:whitespace-normal max-[14rem]:py-2">
+        Create workspace
       </Button>
     </form>
   );
@@ -82,6 +81,18 @@ function WorkspaceStack({ workspaces }) {
   );
 }
 
+/** The same bar, and the same place for the page under it, as inside a workspace. */
+function Page({ children }) {
+  return (
+    <div className="min-h-dvh bg-desk">
+      <AppHeader workspace={null} />
+      <main id="main" className="mx-auto flex w-full max-w-3xl scroll-mt-14 flex-col gap-10 px-4 py-6 sm:px-8 sm:py-8">
+        {children}
+      </main>
+    </div>
+  );
+}
+
 export function WorkspacesPage() {
   const { user } = useAuth();
   const workspaces = useWorkspaces();
@@ -89,12 +100,22 @@ export function WorkspacesPage() {
   const [params] = useSearchParams();
   const creating = params.get('new') === '1';
 
-  if (workspaces.status === 'loading' || workspaces.status === 'idle') return <DeskMessage title="Opening your workspaces…" />;
-  if (workspaces.status === 'error' && !workspaces.data) {
+  usePageTitle(`${creating ? 'New workspace' : workspaces.data?.length === 0 ? 'Start a workspace' : 'Your workspaces'} - SyncSpace`);
+
+  if (!workspaces.data) {
     return (
-      <DeskMessage title="Your workspaces couldn’t be loaded" action={<Button onClick={workspaces.reload}>Try again</Button>}>
-        {workspaces.error instanceof NetworkError ? 'You’re offline and no workspace list is saved on this device yet.' : workspaces.error.message}
-      </DeskMessage>
+      <Page>
+        {workspaces.status === 'error' ? (
+          <>
+            <h1 className="text-2xl font-bold">Your workspaces</h1>
+            <NotLoaded resource={workspaces} offline="This list isn’t on this device yet" failed="Your workspaces couldn’t be loaded" />
+          </>
+        ) : (
+          <p role="status" className="text-graphite">
+            Opening your workspaces…
+          </p>
+        )}
+      </Page>
     );
   }
 
@@ -105,43 +126,34 @@ export function WorkspacesPage() {
   if (!creating && list.some((workspace) => workspace.id === last)) return <Navigate to={`/w/${last}`} replace />;
 
   return (
-    <div className="min-h-dvh bg-desk">
-      <header className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 pt-3 sm:pt-6">
-        <Brand to="/w" />
-        <div className="flex items-center">
-          <ThemeMenu className="max-sm:hidden" />
-          <AccountMenu />
-        </div>
-      </header>
-      <main id="main" className="mx-auto flex max-w-2xl flex-col gap-10 px-4 pb-10 pt-6">
-        {(first || creating) && (
-          <section aria-labelledby="new-workspace" className="rounded-sheet bg-sheet px-4 py-5 shadow-sheet sm:px-8 sm:py-7">
-            <h1 id="new-workspace" className="text-2xl font-bold">
-              {first ? 'Start a workspace' : 'New workspace'}
-            </h1>
-            <p className="mb-5 mt-1 max-w-2xl text-graphite">A workspace holds documents and the people you write them with. You can invite others once it exists.</p>
-            <CreateWorkspaceForm autoFocus />
-          </section>
-        )}
-        {!first && (
-          <section aria-labelledby="your-workspaces">
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-              <div>
-                <Title id="your-workspaces" className={creating ? 'text-xl font-bold' : 'text-2xl font-bold'}>
-                  Your workspaces
-                </Title>
-                {workspaces.source === 'device' && <p className="text-graphite">As saved on this device{workspaces.savedAt ? ` at ${shortDateTime(workspaces.savedAt)}` : ''}.</p>}
-              </div>
-              {!creating && (
-                <ButtonLink to="/w?new=1" variant="primary">
-                  <Plus aria-hidden="true" size={18} /> New workspace
-                </ButtonLink>
-              )}
+    <Page>
+      {(first || creating) && (
+        <section aria-labelledby="new-workspace" className="rounded-sheet bg-sheet px-4 py-5 shadow-sheet sm:px-8 sm:py-7">
+          <h1 id="new-workspace" className="text-2xl font-bold">
+            {first ? 'Start a workspace' : 'New workspace'}
+          </h1>
+          <p className="mb-5 mt-1 max-w-2xl text-graphite">A workspace holds documents and the people you write them with. You can invite others once it exists.</p>
+          <CreateWorkspaceForm autoFocus />
+        </section>
+      )}
+      {!first && (
+        <section aria-labelledby="your-workspaces">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+            <div>
+              <Title id="your-workspaces" className={creating ? 'text-xl font-bold' : 'text-2xl font-bold'}>
+                Your workspaces
+              </Title>
+              {workspaces.source === 'device' && <p className="text-graphite">As saved on this device{workspaces.savedAt ? ` at ${savedAtText(workspaces.savedAt)}` : ''}.</p>}
             </div>
-            <WorkspaceStack workspaces={list} />
-          </section>
-        )}
-      </main>
-    </div>
+            {!creating && (
+              <ButtonLink to="/w?new=1" variant="primary">
+                <Plus aria-hidden="true" size={18} /> New workspace
+              </ButtonLink>
+            )}
+          </div>
+          <WorkspaceStack workspaces={list} />
+        </section>
+      )}
+    </Page>
   );
 }

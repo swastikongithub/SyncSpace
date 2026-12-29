@@ -6,7 +6,6 @@ import { copyText } from '../../lib/clipboard.js';
 import { shortDateTime } from '../../lib/time.js';
 import { useAnnounce } from '../../ui/Announcer.jsx';
 import { Button } from '../../ui/Button.jsx';
-import { RegistrationMark } from '../../ui/RegistrationMark.jsx';
 import { SteadyLabel } from '../../ui/SteadyLabel.jsx';
 import { SelectField, TextField } from '../../ui/TextField.jsx';
 import { errorText } from './errors.js';
@@ -129,30 +128,20 @@ export function InviteForm({ workspaceId, created, onCreated }) {
           ))}
         </SelectField>
         {/* In line with the fields, below where their labels sit, whether or not an error shows. */}
-        <Button type="submit" variant="primary" aria-disabled={busy || undefined} className="sm:mt-[1.875rem]">
-          <SteadyLabel
-            show={busy ? 'busy' : 'create'}
-            labels={{
-              create: 'Create invite link',
-              busy: (
-                <>
-                  <RegistrationMark state="sending" size={18} tone="current" /> Creating…
-                </>
-              ),
-            }}
-          />
+        <Button type="submit" variant="primary" busy={busy} busyLabel="Creating…" className="sm:mt-[1.875rem]">
+          Create invite link
         </Button>
       </form>
       {error && !emailError && (
         <p role="alert" className="font-semibold text-correction">
-          {errorText(error, 'The invitation could not be created.')}
+          {errorText(error, 'The invitation couldn’t be created.')}
         </p>
       )}
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
         {INVITABLE_ROLES.map((value) => (
           <div key={value} className={`col-span-2 grid grid-cols-subgrid ${value === role ? 'text-ink' : 'text-graphite'}`}>
             <dt className={value === role ? 'font-bold' : ''}>{ROLE[value].name}</dt>
-            <dd id={`${guide}-${value}`}>{ROLE[value].can}</dd>
+            <dd id={`${guide}-${value}`} className="text-pretty">{ROLE[value].can}</dd>
           </div>
         ))}
       </dl>

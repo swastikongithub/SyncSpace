@@ -1,5 +1,5 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
 import { can } from '@syncspace/shared/roles';
 import { useAuth } from '../../app/auth.jsx';
 import { useLocalData } from '../../app/local-data.jsx';
@@ -10,7 +10,9 @@ import { shortDateTime } from '../../lib/time.js';
 import { useAnnounce } from '../../ui/Announcer.jsx';
 import { Button } from '../../ui/Button.jsx';
 import { plyClass } from '../../ui/Ply.jsx';
-import { useInvitations, useMembers } from '../data.js';
+import { useInvitations, useMembers, useRetryOnline } from '../data.js';
+import { NotLoaded } from '../shell/NotLoaded.jsx';
+import { PageHead } from '../shell/PageHead.jsx';
 import { useWorkspaceContext } from '../shell/WorkspaceLayout.jsx';
 import { ConfirmDialog } from './ConfirmDialog.jsx';
 import { errorText } from './errors.js';
@@ -18,6 +20,8 @@ import { InviteForm } from './InviteForm.jsx';
 import { RoleMenu } from './RoleMenu.jsx';
 import { ROLE } from './roles.js';
 import { WorkspaceSettings } from './WorkspaceSettings.jsx';
+
+const PAGE = 'mx-auto w-full max-w-3xl px-4 py-6 sm:px-8 sm:py-8';
 
 const people = (count) => `${count} ${count === 1 ? 'person' : 'people'}`;
 
@@ -29,10 +33,10 @@ function inOrder(members, userId) {
 /** One person's line. `email` is null where addresses are not shown, which makes the line shorter. */
 function Row({ name, email, children }) {
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2 sm:px-5">
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2 max-[14rem]:grid-cols-[minmax(0,1fr)] sm:px-5">
       <div className="min-w-0">{name}</div>
       <div className={email === null ? '' : 'sm:row-span-2'}>{children}</div>
-      {email !== null && <div className="col-span-2 min-w-0 pb-1 pl-6 text-sm text-graphite [overflow-wrap:anywhere] sm:col-span-1">{email}</div>}
+      {email !== null && <div className="col-span-2 min-w-0 pb-1 pl-6 max-[14rem]:col-span-1 text-sm text-graphite [overflow-wrap:anywhere] sm:col-span-1">{email}</div>}
     </li>
   );
 }
@@ -100,22 +104,15 @@ export function MembersPage() {
   const workspaceId = workspace?.id;
   const manage = can(role, 'members.manage');
   const members = useMembers(workspaceId);
+  useRetryOnline(members);
   const invitations = useInvitations(workspaceId, manage);
+  useRetryOnline(invitations);
   const [created, setCreated] = useState(null); // the invitation just made, with its link
   const [saving, setSaving] = useState({}); // user id -> the role on its way to the server
   const [asking, setAsking] = useState(null); // { what: 'remove' | 'leave' | 'step-down', member?, role? }
   const withdrawing = useRef(new Set());
   const heading = useRef(null);
   const [handled, setHandled] = useState(0);
-
-  // The list has no copy on this device, so it is asked for again as soon as there is a connection.
-  const reconnected = useEffectEvent(() => {
-    if (members.status === 'error') void members.reload();
-    if (invitations.status === 'error') void invitations.reload();
-  });
-  useEffect(() => {
-    if (online) reconnected();
-  }, [online]);
 
   // What was pressed is gone with the person or invitation it belonged to: carry on from the heading.
   useEffect(() => {
@@ -124,8 +121,8 @@ export function MembersPage() {
 
   if (!workspace) {
     return (
-      <main id="main" aria-busy="true" className="mx-auto w-full max-w-3xl px-4 pt-6 sm:px-8">
-        <h1 className="mt-9 text-2xl font-bold">Members</h1>
+      <main id="main" aria-busy="true" className={PAGE}>
+        <PageHead title="Members" />
       </main>
     );
   }
@@ -155,7 +152,7 @@ export function MembersPage() {
       return;
     }
     changeRole(member, next).catch((failure) => {
-      announce(errorText(failure, `${member.user.name}’s role could not be changed.`), { urgent: true });
+      announce(errorText(failure, `${member.user.name}’s role couldn’t be changed.`), { urgent: true });
       refresh();
     });
   }
@@ -189,7 +186,7 @@ export function MembersPage() {
       announce(`The invite link for ${invitation.email} no longer works.`);
       setHandled((count) => count + 1);
     } catch (failure) {
-      announce(errorText(failure, 'The invitation could not be withdrawn.'), { urgent: true });
+      announce(errorText(failure, 'The invitation couldn’t be withdrawn.'), { urgent: true });
       invalidate(`invitations:${workspaceId}`);
     } finally {
       withdrawing.current.delete(invitation.id);
@@ -204,25 +201,11 @@ export function MembersPage() {
   const close = () => setAsking(null);
 
   return (
-    <main id="main" className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 pb-12 pt-6 sm:px-8">
-      <div>
-        <Link
-          to={`/w/${workspaceId}`}
-          className="-my-1 inline-flex min-h-11 items-center font-semibold text-carbon underline-offset-2 [overflow-wrap:anywhere] hover:underline"
-        >
-          {workspace.name}
-        </Link>
-        <div className="flex items-end justify-between gap-4">
-          <div className="min-w-0">
-            <h1 className="text-2xl font-bold">Members</h1>
-            <p className="text-graphite">
-              {people(count)}. You’re {ROLE[role].one}
-              {manage ? '.' : ': only an owner can invite people or change roles.'}
-            </p>
-          </div>
-          {manage && <WorkspaceSettings workspace={workspace} />}
-        </div>
-      </div>
+    <main id="main" className={`${PAGE} flex flex-col gap-8`}>
+      <PageHead title="Members" action={manage && <WorkspaceSettings workspace={workspace} />}>
+        {people(count)}. You’re {ROLE[role].one}
+        {manage ? '.' : ': only an owner can invite people or change roles.'}
+      </PageHead>
 
       {manage && (
         <InviteForm
@@ -247,18 +230,7 @@ export function MembersPage() {
           )}
         </div>
         {members.status === 'error' && !list ? (
-          <div role="alert" className="flex flex-col items-start gap-3 rounded-sheet bg-sheet p-4 shadow-sheet sm:p-5">
-            <p>
-              {members.error instanceof NetworkError && !online
-                ? 'This list isn’t kept on this device. It appears here when you’re back online.'
-                : errorText(members.error, 'The list of people could not be loaded.')}
-            </p>
-            {online && (
-              <Button size="sm" onClick={() => members.reload()}>
-                Try again
-              </Button>
-            )}
-          </div>
+          <NotLoaded resource={members} offline="The list of people needs a connection" failed="The list of people couldn’t be loaded" why="It isn’t kept on this device." />
         ) : (
           <ul aria-busy={!list} className="flex flex-col divide-y divide-rule rounded-sheet bg-sheet shadow-sheet">
             {list
@@ -304,10 +276,9 @@ export function MembersPage() {
 
       {/* How many are waiting isn't known until they arrive, so they are last, with nothing below to push. */}
       {waiting.length > 0 && <Waiting invitations={waiting} onWithdraw={withdraw} />}
-      {manage && invitations.status === 'error' && !invitations.data && online && (
-        <p role="alert" className="text-correction">
-          {errorText(invitations.error, 'The list of invitations could not be loaded.')}
-        </p>
+      {/* Without a connection the list above says so, and both are asked for again together. */}
+      {manage && invitations.status === 'error' && !invitations.data && !(invitations.error instanceof NetworkError) && (
+        <NotLoaded resource={invitations} failed="The invitations couldn’t be loaded" />
       )}
 
       <ConfirmDialog

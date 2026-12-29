@@ -4,9 +4,11 @@
 //
 // Every hook waits until local data is ready (the database is open, or known to be unavailable)
 // before its first load; otherwise an offline start would fail before the fallback exists.
-import { useEffect, useEffectEvent } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
+import { useAuth } from '../app/auth.jsx';
 import { useLocalData } from '../app/local-data.jsx';
-import { api } from '../lib/api.js';
+import { api, NetworkError } from '../lib/api.js';
+import { useOnline } from '../lib/online.js';
 import { useResource } from '../lib/resource.js';
 
 function catalogOptions(store, catalogKey) {
@@ -20,8 +22,40 @@ function catalogOptions(store, catalogKey) {
   };
 }
 
-/** Asks again, once the network is back, for what came from this device's saved copy or didn't load. */
+const FIRST_RETRY_MS = 5_000;
+const LAST_RETRY_MS = 60_000;
+
+/**
+ * Asks again for what came from this device's saved copy or didn't load: at once when the network is
+ * back. When there is a network but no answer from the server, it asks after 5 seconds, then twice as
+ * long each time, up to once a minute, and only while the page can be seen.
+ */
 export function useRetryOnline(resource) {
+  const online = useOnline();
+  const { status: session, verify } = useAuth();
+  const { error, source, reload } = resource;
+  const unanswered = useRef(0);
+  useEffect(() => {
+    if (!online || !(error instanceof NetworkError)) {
+      unanswered.current = 0;
+      return undefined;
+    }
+    const timer = setInterval(() => {
+      if (document.hidden) return;
+      clearInterval(timer);
+      unanswered.current += 1;
+      void reload({ quiet: true }); // no answer is a new error, which starts the next wait
+    }, Math.min(LAST_RETRY_MS, FIRST_RETRY_MS * 2 ** unanswered.current));
+    return () => clearInterval(timer);
+  }, [online, error, reload]);
+
+  // The app was opened while the server was out of reach, and now it has answered: confirm the session,
+  // so that the note in the header goes and edits waiting on this device are sent.
+  const answered = source === 'network' && !error;
+  useEffect(() => {
+    if (session === 'offline' && answered) void verify();
+  }, [session, answered, verify]);
+
   const retry = useEffectEvent(() => {
     if (resource.source === 'device' || resource.status === 'error') void resource.reload();
   });

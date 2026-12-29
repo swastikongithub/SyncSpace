@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { ChevronDown, LogOut, Plus, Search } from 'lucide-react';
 import { useAuth } from '../../app/auth.jsx';
@@ -45,7 +45,7 @@ function WorkspaceSwitcher({ workspace }) {
   );
 }
 
-export function AccountMenu() {
+function AccountMenu() {
   const { user } = useAuth();
   const { docs } = useLocalData();
   const [signingOut, setSigningOut] = useState(false);
@@ -82,8 +82,19 @@ export function AccountMenu() {
   );
 }
 
+/** `workspace` is undefined while it loads, and null on the page that lists them all. */
 export function AppHeader({ workspace, inDocument }) {
   const [searching, setSearching] = useState(false);
+  const inWorkspace = workspace !== null;
+
+  // The scrollbar's place is kept, so the header stays still when a list grows past the window.
+  useLayoutEffect(() => {
+    const { style } = document.documentElement;
+    style.overflowY = 'scroll';
+    return () => {
+      style.overflowY = '';
+    };
+  }, []);
 
   useEffect(() => {
     const onKey = (event) => {
@@ -99,10 +110,15 @@ export function AppHeader({ workspace, inDocument }) {
   return (
     <header className="sticky top-0 z-20 border-b border-rule bg-desk">
       <div className="flex h-14 items-center gap-1 px-2 sm:px-4">
-        <Brand to={workspace ? `/w/${workspace.id}` : '/w'} compact />
-        <div className="min-w-0">
-          <WorkspaceSwitcher workspace={workspace} />
+        {/* On a phone the mark lies where it does inside a workspace, and with very large text it stands alone. */}
+        <div className={`flex flex-none ${inWorkspace ? '' : 'pr-2 max-sm:pl-[9px] max-[14rem]:[&_span]:sr-only'}`}>
+          <Brand to={workspace ? `/w/${workspace.id}` : '/w'} compact={inWorkspace} />
         </div>
+        {inWorkspace && (
+          <div className="min-w-0">
+            <WorkspaceSwitcher workspace={workspace} />
+          </div>
+        )}
         <OfflineNote brief={inDocument} />
         <div className="flex-1" />
         <Button

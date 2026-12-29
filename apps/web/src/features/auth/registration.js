@@ -71,7 +71,7 @@ export function describeFailure(mode, error) {
     return { message: `${cause}, so we don’t know whether your account was created. ${RETRY}` };
   }
   if (error instanceof ApiError && error.status < 500) return { message: error.message };
-  if (error instanceof NetworkError) return { message: 'SyncSpace could not be reached. Check your connection and try again.' };
+  if (error instanceof NetworkError) return { message: 'SyncSpace couldn’t be reached. Check your connection and try again.' };
   return { message: 'Something went wrong on the server. Try again.' };
 }
 

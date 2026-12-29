@@ -68,7 +68,7 @@ export function InvitePage() {
   if (preview.status === 'error' || slow) {
     const unknown = preview.error instanceof ApiError && preview.error.status === 404;
     return (
-      <Slip title={unknown ? 'This invitation link doesn’t work' : 'The invitation could not be opened'}>
+      <Slip title={unknown ? 'This invitation link doesn’t work' : 'The invitation couldn’t be opened'}>
         <p>
           {unknown
             ? 'Part of the link may be missing. Copy all of it, or ask whoever sent it for a new one.'
@@ -76,7 +76,7 @@ export function InvitePage() {
               ? 'SyncSpace hasn’t answered yet. The link may be fine.'
               : preview.error instanceof ApiError
                 ? 'Something went wrong on the server. The link may be fine.'
-                : 'SyncSpace could not be reached. The link may be fine: check your connection.'}
+                : 'SyncSpace couldn’t be reached. The link may be fine: check your connection.'}
         </p>
         <Actions>
           {unknown ? (

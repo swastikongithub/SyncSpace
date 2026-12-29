@@ -8,6 +8,8 @@ import { useAfter, useLasting } from '../../lib/use-after.js';
 import { useAnnounce } from '../../ui/Announcer.jsx';
 import { Button } from '../../ui/Button.jsx';
 import { plyClass } from '../../ui/Ply.jsx';
+import { RegistrationMark } from '../../ui/RegistrationMark.jsx';
+import { SteadyLabel } from '../../ui/SteadyLabel.jsx';
 import { useVersions } from '../data.js';
 import { rememberPlace } from './place.js';
 import { AUTOMATIC_KEPT, dayName, describeVersion, groupByDay, LISTED, wordCount } from './versions.js';
@@ -104,8 +106,19 @@ function SaveVersion({ docId, online }) {
           aria-describedby={online ? undefined : 'version-offline'}
           className="h-11 w-0 min-w-[7rem] flex-1 rounded-md border border-rule-strong bg-sheet px-3 text-base placeholder:text-graphite hover:border-ink focus-visible:border-carbon sm:h-10"
         />
-        <Button type="submit" size="sm" busy={slow} disabled={!online}>
-          Save version
+        <Button type="submit" size="sm" aria-disabled={slow || undefined} disabled={!online}>
+          <SteadyLabel
+            show={slow ? 'busy' : 'save'}
+            labels={{
+              save: 'Save version',
+              busy: (
+                <>
+                  <RegistrationMark state="sending" size={18} />
+                  <span className="sr-only">Saving…</span>
+                </>
+              ),
+            }}
+          />
         </Button>
       </div>
       {!online && (

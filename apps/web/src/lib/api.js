@@ -9,7 +9,7 @@ export class ApiError extends Error {
 
 /** The request never reached a working server (offline, DNS, server down). */
 export class NetworkError extends Error {
-  constructor(message = 'SyncSpace could not be reached. Check your connection.') {
+  constructor(message = 'SyncSpace couldn’t be reached. Check your connection.') {
     super(message);
   }
 }

@@ -108,7 +108,7 @@ test('an invitation that cannot be used says why, and what to do', async ({ page
   // Not reaching the server says nothing about the link.
   await page.route('**/api/invitations/*', (route) => route.abort());
   await page.goto('/invite/unlucky-token');
-  await expect(page.getByRole('heading', { name: 'The invitation could not be opened' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'The invitation couldn’t be opened' })).toBeVisible();
   await page.unroute('**/api/invitations/*');
   await invitationSays(page, 200, preview());
   await page.getByRole('button', { name: 'Try again' }).click();

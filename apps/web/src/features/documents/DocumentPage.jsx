@@ -17,6 +17,7 @@ import { useAnnounce } from '../../ui/Announcer.jsx';
 import { Button } from '../../ui/Button.jsx';
 import { Dialog } from '../../ui/Dialog.jsx';
 import { Menu } from '../../ui/Menu.jsx';
+import { byKeyboard } from '../../ui/motion.js';
 import { Notice } from '../../ui/Notice.jsx';
 import { PlySheet } from '../../ui/Ply.jsx';
 import { RegistrationMark } from '../../ui/RegistrationMark.jsx';
@@ -24,7 +25,8 @@ import { useDocumentMeta, useDocuments } from '../data.js';
 import { HistoryPanel } from '../history/HistoryPanel.jsx';
 import { useWorkspaceContext } from '../shell/WorkspaceLayout.jsx';
 import { CopiesPanel } from './CopiesPanel.jsx';
-import { LoadingSheet, LockedState, NotOnDeviceState, SheetMessage } from './DocumentStates.jsx';
+import { LoadingSheet, LockedState, NotOnDeviceState, SheetMessage, StateLink } from './DocumentStates.jsx';
+import { StandingNote } from './StandingNote.jsx';
 import { VersionViewer } from './VersionViewer.jsx';
 
 const WIDE_QUERY = '(min-width: 80rem)';
@@ -67,6 +69,13 @@ const EXPLAINED = new Set([4401, 4403, 4404, 4410]);
 /** Of those, the ones whose notice is read out as it appears. */
 const READ_OUT = new Set([4401, 4403]);
 
+/** Where the text is that was here before a merge took some of it (see sync/recoveries.js). */
+function whereKept({ stored, uploaded }, name) {
+  if (uploaded) return `Your copy from before is in History: “Offline copy from ${name}”.`;
+  if (stored) return 'Your copy from before is kept on this device, and is added to History when the server can be reached.';
+  return 'Your copy from before couldn’t be kept. History has the versions kept earlier.';
+}
+
 function PresenceStack({ people }) {
   if (people.length === 0) return null;
   return (
@@ -107,24 +116,29 @@ function OpenDocument() {
   const [panel, setPanel] = useState(null);
   const [version, setVersion] = useState(null);
   const [notice, setNotice] = useState(null);
+  const historyButton = useRef(null);
   const [confirmTrash, setConfirmTrash] = useState(false);
   const [trashing, setTrashing] = useState(false);
 
   const onRecovery = useCallback(
-    ({ uploaded }) => {
-      setNotice({ kind: 'recovered', uploaded });
-      announce('Some offline text was removed by a collaborator’s deletion. Your offline copy was kept.', { urgent: true });
+    ({ stored, uploaded }) => {
+      setNotice({ kind: 'recovered', stored, uploaded });
+      announce(`Some of the text you wrote offline is gone: the passage it was in had been deleted.${stored ? ' Your copy from before is kept.' : ''}`, {
+        urgent: true,
+        visible: false,
+      });
       invalidate(`versions:${docId}`);
     },
     [announce, docId],
   );
   const onRestored = useCallback(
     (event) => {
-      setNotice({ kind: 'restored', by: event.by });
-      announce(`${event.by?.name ?? 'Someone'} restored an earlier version of this document.`);
       invalidate(`versions:${docId}`);
+      if (version && event.by?.id === auth.user.id) return; // restored from this very page, which says so itself
+      setNotice({ kind: 'restored', by: event.by });
+      announce(`${event.by?.name ?? 'Someone'} restored an earlier version of this document.`, { visible: false });
     },
-    [announce, docId],
+    [announce, docId, version, auth.user.id],
   );
 
   const { phase, session, state, hasStorage, takeOver } = useDocSession(docId, {
@@ -190,7 +204,14 @@ function OpenDocument() {
     }
   }, [written, fetched, listed, docId, workspaceId]);
 
-  const title = written ?? fetched ?? '';
+  // Null until it is known: "Untitled" is said only of a document that has no title.
+  const title = written ?? fetched ?? listed ?? null;
+  // The browser's tab names the document, so that several open ones can be told apart.
+  useEffect(() => {
+    if (title === null) return undefined;
+    window.document.title = `${title || 'Untitled'} - SyncSpace`;
+    return () => (window.document.title = 'SyncSpace');
+  }, [title]);
   // The server states the role on connect. Before that (e.g. opened offline), use the role saved on
   // this device; the server still refuses edits from a role that no longer allows them.
   const canEdit = !state.blocked && (state.role ? Boolean(session?.canEdit) : can(role, 'doc.edit'));
@@ -253,11 +274,7 @@ function OpenDocument() {
     body = (
       <SheetMessage
         title="This document isn’t available"
-        actions={
-          <Link to={`/w/${workspaceId}`} className="font-semibold text-carbon underline underline-offset-2">
-            Back to documents
-          </Link>
-        }
+        actions={<StateLink to={`/w/${workspaceId}`}>Back to documents</StateLink>}
       >
         It may have been deleted, or you may no longer have access to it.
       </SheetMessage>
@@ -352,6 +369,16 @@ function OpenDocument() {
     </Button>
   );
 
+  const dismissNotice = () => {
+    setNotice(null);
+    if (byKeyboard()) editor?.commands.focus(); // back to the writing
+  };
+  const openHistory = () => {
+    setNotice(null);
+    setPanel('history');
+    historyButton.current?.focus(); // the note is gone, and this button closes the history again
+  };
+
   return (
     <main id="main" className="flex min-h-full flex-col">
       {/* In a short window (a phone on its side) the title's row slides under the header; the tools stay. */}
@@ -368,7 +395,7 @@ function OpenDocument() {
               covers them both, with its words at the bottom. */}
           <div className="relative flex h-full min-w-0 flex-1 flex-col items-start pt-1.5 sm:flex-row sm:items-center sm:gap-2 sm:pt-0">
             <p data-doc-bar-title dir="auto" title={title || undefined} className="w-full truncate font-writing font-semibold leading-snug sm:w-auto">
-              {title || 'Untitled'}
+              {title === null ? '\u00a0' : title || 'Untitled'}
             </p>
             {summary && (
               <button
@@ -390,6 +417,7 @@ function OpenDocument() {
           </div>
           <PresenceStack people={people} />
           <Button
+            ref={historyButton}
             variant="tool"
             size="tool"
             onClick={() => setPanel(panel === 'history' ? null : 'history')}
@@ -420,7 +448,8 @@ function OpenDocument() {
       </div>
 
       <div className={`grid flex-1 ${wide ? 'grid-cols-[minmax(0,1fr)_20rem]' : ''}`}>
-        <div className="min-w-0 px-3 pb-16 pt-4 sm:px-6">
+        {/* Clipped: a collaborator's name must never make the page scroll sideways. */}
+        <div className="min-w-0 overflow-x-clip px-3 pb-16 pt-4 sm:px-6">
           {ready && (
             <div className="mx-auto flex max-w-[46rem] flex-col gap-3">
               {state.readOnlyRejected && (
@@ -437,36 +466,6 @@ function OpenDocument() {
                   action={downloadAction}
                 >
                   {unsentHere ? `${pendingPhrase} on this device can’t be sent.` : 'This copy will no longer update.'}
-                </Notice>
-              )}
-              {notice?.kind === 'recovered' && (
-                <Notice
-                  tone="carbon"
-                  role="alert"
-                  title="Some of your offline text was deleted by a collaborator"
-                  action={
-                    <Button size="sm" onClick={() => setPanel('history')}>
-                      Open history
-                    </Button>
-                  }
-                >
-                  While you were offline, someone deleted a passage you had edited.{' '}
-                  {notice.uploaded
-                    ? 'Your copy from before the merge is saved in History as “Offline copy before merge”.'
-                    : 'Your copy from before the merge is kept on this device and will be added to History when you’re online.'}
-                </Notice>
-              )}
-              {notice?.kind === 'restored' && (
-                <Notice
-                  tone="carbon"
-                  title={`${notice.by?.name ?? 'Someone'} restored an earlier version`}
-                  action={
-                    <Button size="sm" onClick={() => setNotice(null)}>
-                      Dismiss
-                    </Button>
-                  }
-                >
-                  The text before the restore is in History as “Before restoring…”, so the change can be undone.
                 </Notice>
               )}
             </div>
@@ -516,6 +515,28 @@ function OpenDocument() {
         </Dialog>
       )}
 
+      {notice && ready && (
+        <StandingNote
+          title={notice.kind === 'recovered' ? 'Some of the text you wrote offline is gone' : `${notice.by?.name ?? 'Someone'} restored an earlier version`}
+          actions={
+            <>
+              <Button size="sm" variant="quiet" onClick={dismissNotice}>
+                Dismiss
+              </Button>
+              <Button size="sm" onClick={openHistory}>
+                Open history
+              </Button>
+            </>
+          }
+        >
+          {notice.kind === 'restored'
+            ? can(role, 'history.restore')
+              ? 'To undo it, restore “Before restoring…” from History.'
+              : 'The text from before is in History.'
+            : `The passage it was in had been deleted. ${whereKept(notice, auth.user.name)}`}
+        </StandingNote>
+      )}
+
       <Dialog
         open={confirmTrash}
         onClose={() => setConfirmTrash(false)}
@@ -524,10 +545,11 @@ function OpenDocument() {
         size="sm"
       >
         <div className="flex justify-end gap-2">
-          <Button variant="quiet" onClick={() => setConfirmTrash(false)}>
+          <Button data-autofocus variant="quiet" onClick={() => setConfirmTrash(false)}>
             Keep it
           </Button>
-          <Button variant="danger" onClick={moveToTrash} busy={trashing}>
+          {/* Room for the busy mark, so its neighbour stays put. */}
+          <Button variant="danger" className="min-w-40" onClick={moveToTrash} busy={trashing}>
             Move to trash
           </Button>
         </div>

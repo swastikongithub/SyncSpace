@@ -24,7 +24,8 @@ export function DocumentTray({ workspaceId, role, activeId }) {
 
   return (
     <nav aria-label="Documents in this workspace" className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-72 flex-none flex-col border-r border-rule lg:flex">
-      <div className="flex items-center justify-between gap-2 px-4 pb-2 pt-4">
+      {/* As tall as its button, which comes once the role is known. */}
+      <div className="flex min-h-16 items-center justify-between gap-2 px-4 pb-2 pt-4">
         <h2 className="text-sm font-bold text-graphite">Documents</h2>
         <NewDocumentButton workspaceId={workspaceId} role={role} size="sm" />
       </div>

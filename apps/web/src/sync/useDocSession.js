@@ -2,9 +2,9 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExtern
 import { browserNetwork, DocSyncSession } from '@syncspace/sync-client';
 import { useAuth } from '../app/auth.jsx';
 import { useLocalData } from '../app/local-data.jsx';
-import { api } from '../lib/api.js';
 import { acquireDocLock } from '../lib/doc-lock.js';
 import { claimDocument, trackTeardown } from './handoff.js';
+import { keepRecovery, sendRecoveries } from './recoveries.js';
 
 const network = typeof window !== 'undefined' ? browserNetwork(window) : null;
 
@@ -67,19 +67,7 @@ export function useDocSession(docId, { workspaceId, title, onRecovery, onRestore
         storage: store ? store.forSession() : null,
         network,
       });
-      session.on('recovery', async ({ state }) => {
-        let key = null;
-        try {
-          key = store ? await store.addRecovery(docId, state) : null;
-          await api.postBytes(`/documents/${docId}/versions/recovered`, state, {
-            headers: { 'X-SyncSpace-Label': 'Offline copy before merge' },
-          });
-          if (key !== null) await store.markRecoveryUploaded(key);
-          emitRecovery({ stored: true, uploaded: true });
-        } catch {
-          emitRecovery({ stored: key !== null, uploaded: false });
-        }
-      });
+      session.on('recovery', async ({ state }) => emitRecovery(await keepRecovery(store, docId, state)));
       session.on('restored', (notice) => emitRestored(notice));
       await session.start();
       if (cancelled) {
@@ -115,6 +103,12 @@ export function useDocSession(docId, { workspaceId, title, onRecovery, onRestore
   const session = handle.session;
   const subscribe = useCallback((listener) => (session ? session.on('change', listener) : () => {}), [session]);
   const state = useSyncExternalStore(session ? subscribe : noopSubscribe, () => (session ? session.state : NO_STATE));
+
+  // A copy from before a merge that couldn't be sent at the time is sent on the next connection.
+  const connected = state.connection === 'connected';
+  useEffect(() => {
+    if (store && connected) sendRecoveries(store, docId).catch(() => {});
+  }, [store, docId, connected]);
 
   // Keep the per-document pending counts in the document list current.
   const pending = session ? Math.max(0, (state.localVersion ?? 0) - (state.durableVersion ?? 0)) : 0;

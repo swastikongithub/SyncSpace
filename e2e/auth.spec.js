@@ -383,7 +383,7 @@ test.describe('answers', () => {
     await page.unroute('**/api/auth/login');
     await page.route('**/api/auth/login', (route) => route.abort());
     await send.click();
-    await expect(page.getByRole('alert')).toHaveText('SyncSpace could not be reached. Check your connection and try again.');
+    await expect(page.getByRole('alert')).toHaveText('SyncSpace couldn’t be reached. Check your connection and try again.');
 
     await context.setOffline(true);
     await send.click();

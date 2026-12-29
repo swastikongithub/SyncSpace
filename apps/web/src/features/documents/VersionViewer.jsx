@@ -144,10 +144,11 @@ export function VersionViewer({ docId, version, role, online, onClose }) {
       >
         <p>The text it has now is kept first. To undo this, open History and restore “Before restoring…”.</p>
         <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="quiet" onClick={() => setConfirming(false)}>
+          <Button data-autofocus variant="quiet" onClick={() => setConfirming(false)}>
             Cancel
           </Button>
-          <Button variant="primary" onClick={restore} busy={slow}>
+          {/* Room for the busy mark, so its neighbour stays put. */}
+          <Button variant="primary" className="min-w-43" onClick={restore} busy={slow}>
             Restore version
           </Button>
         </div>

@@ -142,7 +142,7 @@ test('the trash restores and deletes, keeps the keyboard’s place, and a viewer
   await row('Shopping').getByRole('button', { name: 'Delete permanently' }).click();
   const dialog = page.getByRole('dialog', { name: 'Delete permanently?' });
   await expect(dialog).toContainText('Shopping, its history and every saved version are removed for everyone.');
-  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await expect(dialog.getByRole('button', { name: 'Keep it' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(row('Shopping').getByRole('button', { name: 'Delete permanently' })).toBeFocused();
   await page.keyboard.press('Enter');
@@ -171,4 +171,81 @@ test('the tray opens with the current document in sight, and the workspace menu 
   await page.goto(`/w/${workspaces.at(-1).id}`);
   await page.getByRole('button', { name: 'Workspace 15' }).click();
   await expect(page.getByRole('menuitem', { name: /Workspace 15/ })).toBeFocused();
+});
+
+test('when the server stops answering, the lists come back by themselves once it does', async ({ browser }) => {
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  const page = await context.newPage();
+  await register(page, person('Patient'));
+  await createWorkspace(page, 'Patience');
+  const home = page.url();
+  await addDocument(page, workspaceId(page), 'Kept list');
+  await page.reload();
+  await expect(sheet(page, 'Kept list')).toBeVisible();
+
+  // The browser has a network all along; only the server is silent.
+  await page.route('**/api/**', (route) => route.abort());
+  await page.goto(`${home}/trash`);
+  await expect(page.getByText('It isn’t kept on this device. The server can’t be reached. The list appears here as soon as the server answers.')).toBeVisible();
+  await expect(page.getByText('The SyncSpace server can’t be reached.')).toBeVisible();
+  // Asking again by itself does not take the message away in between.
+  await page.evaluate(() => {
+    window.said = true;
+    new MutationObserver(() => (window.said &&= document.body.textContent.includes('The trash needs a connection'))).observe(document.body, { childList: true, subtree: true, characterData: true });
+  });
+  await page.waitForRequest('**/documents?trash=1', { timeout: 10_000 });
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => window.said)).toBe(true);
+
+  await page.getByRole('link', { name: 'Patience', exact: true }).click();
+  await expect(page.getByText(/^1 document, as saved on this device at /)).toBeVisible();
+  await page.unrouteAll({ behavior: 'wait' });
+  await expect(page.getByText('1 document. You’re an owner.')).toBeVisible({ timeout: 25_000 });
+  await expect(page.getByText('The SyncSpace server can’t be reached.')).toHaveCount(0);
+  await context.close();
+});
+
+test('a document titled a moment ago keeps its title in the tray when the next one is started', async ({ page }) => {
+  await register(page, person('Quick'));
+  await createWorkspace(page, 'Quickly');
+  await newDocument(page);
+  await page.keyboard.type('Field notes');
+  const tray = page.getByRole('navigation', { name: 'Documents in this workspace' });
+  await expect(tray.getByRole('link', { name: 'Field notes' })).toBeVisible();
+  await page.evaluate(() => {
+    window.lost = 0;
+    const watch = () => {
+      if (!document.querySelector('nav[aria-label^="Documents"]')?.textContent.includes('Field notes')) window.lost += 1;
+      requestAnimationFrame(watch);
+    };
+    watch();
+  });
+  const first = page.url();
+  const recorded = page.waitForResponse((response) => /\/workspaces\/\w+\/documents$/.test(response.url()) && response.request().method() === 'GET');
+  await tray.getByRole('button', { name: 'New document' }).click();
+  await expect(tray.getByRole('link', { name: 'Untitled' })).toHaveAttribute('aria-current', 'page');
+  expect(page.url()).not.toBe(first);
+  expect((await (await recorded).json()).documents.map((document) => document.title).sort()).toEqual(['', 'Field notes']);
+  await page.waitForTimeout(200);
+  expect(await page.evaluate(() => window.lost)).toBe(0);
+});
+
+test('every page has its bar and its heading in the same place, and its name on the browser tab', async ({ page }) => {
+  await register(page, person('Tidy'));
+  await createWorkspace(page, 'Tidy');
+  const home = page.url();
+  const places = {};
+  for (const [name, path] of [['Members', `${home}/members`], ['Trash', `${home}/trash`], ['New workspace', '/w?new=1']]) {
+    await page.goto(path);
+    const heading = page.getByRole('heading', { level: 1, name });
+    await expect(heading).toBeVisible();
+    await expect(page).toHaveTitle(name === 'New workspace' ? 'New workspace - SyncSpace' : `${name}, Tidy - SyncSpace`);
+    const at = async (locator) => (({ x, y, height }) => [x, y, height].map(Math.round))(await locator.boundingBox());
+    places[name] = { brand: await at(page.getByRole('link', { name: 'SyncSpace' })), search: await at(page.getByRole('button', { name: 'Search' })), heading: await at(heading) };
+  }
+  expect(places.Trash).toEqual(places.Members);
+  expect(places['New workspace'].search).toEqual(places.Members.search);
+  expect(places['New workspace'].brand[0]).toBe(places.Members.brand[0]);
+  await page.goto(home);
+  await expect(page).toHaveTitle('Tidy - SyncSpace');
 });

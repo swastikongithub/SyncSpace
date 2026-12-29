@@ -3,12 +3,30 @@ import { useNavigate } from 'react-router';
 import { Plus } from 'lucide-react';
 import { can } from '@syncspace/shared/roles';
 import { api, NetworkError } from '../../lib/api.js';
-import { invalidate } from '../../lib/resource.js';
+import { getEntry, invalidate, setData } from '../../lib/resource.js';
 import { useOnline } from '../../lib/online.js';
 import { useAnnounce } from '../../ui/Announcer.jsx';
 import { Button } from '../../ui/Button.jsx';
 
 const NEEDS_CONNECTION = 'New documents need a connection. Try again when you’re online.';
+
+/** The server records a title and the first words a moment after they are typed; by then it has. */
+const RECORDED_MS = 2_500;
+
+/**
+ * Puts a new document in the list where the server lists it. The list in hand knows the titles just
+ * typed here and the server may not yet, so it is asked for the whole list only a little later.
+ */
+function addToList(workspaceId, document) {
+  const key = `docs:${workspaceId}`;
+  if (!getEntry(key).data) return invalidate(key);
+  setData(key, (list) => {
+    const others = list.filter((item) => item.id !== document.id);
+    return [...others.filter((item) => item.pinned), document, ...others.filter((item) => !item.pinned)];
+  });
+  setTimeout(() => invalidate(key), RECORDED_MS);
+  return undefined;
+}
 
 /** Creates a document and opens it. Creation needs the server (it assigns the id and checks access). */
 export function NewDocumentButton({ workspaceId, role, size = 'md', variant = 'outline', label = 'New document' }) {
@@ -26,7 +44,7 @@ export function NewDocumentButton({ workspaceId, role, size = 'md', variant = 'o
     setBusy(true);
     try {
       const { document } = await api.post(`/workspaces/${workspaceId}/documents`, { title: '' });
-      invalidate(`docs:${workspaceId}`);
+      addToList(workspaceId, document);
       invalidate('workspace'); // the document counts
       navigate(`/w/${workspaceId}/d/${document.id}`, { state: { focusTitle: true } });
     } catch (error) {

@@ -87,27 +87,31 @@ Alignment: document text is left-aligned with a fixed measure (≈ 68 characters
 | Serif body on a light page | Close to the "cream + serif + terracotta" cluster | Kept the serif (it earns its place for long reading) but the page is white on a **lilac-grey** desk, and the accent is **carbon violet**, not clay. The serif is used only for user content. |
 | Left document sidebar | Generic SaaS shell | Kept, because navigation between documents is a real task. Restyled as a **tray of sheet edges**, and it collapses away on narrow screens. Status lives in the copies rail, not the sidebar. |
 | Status as an icon in the header | The universal cloud-tick default | Replaced with the **registration mark**: two offset squares that come into alignment, plus a text label. It opens the full copies panel. |
-| Coloured avatar circles for people | Default presence pattern | People are **plies**: a tinted sheet-edge chip with the name. Cursors use the ply's deep tone. |
-| Card grid for the workspace home | The SaaS-card kit | A **single-column index of sheets**: title, first line, who edited it last and when, and whether a copy is on this device. Lists scan faster than grids for text documents. |
+| Coloured avatar circles for people | Default presence pattern | People are **plies**: a tinted sheet-edge chip with the name. Cursors use the ply's deep tone. A caret is named when its owner arrives or starts again after a pause, and when pointed at; otherwise a small tab marks it. |
+| Card grid for the workspace home | The SaaS-card kit | **One stack of overlapping sheets**: title, first line, who edited it last and when. A document with unsent edits slips out of line and uncovers the server's copy; one that isn't on this device while offline is an empty place in the stack. |
 | Fade-up entrance animations | Generated-page tell | None. The only autonomous motion is the registration snap. |
 | ALL-CAPS section labels, `A · B · C` metadata, `→` on buttons | Template chrome | Sentence-case labels; metadata written as sentences ("Edited by Ana 4 minutes ago"); buttons say what they do. |
 
 ## 5. Interaction model
 
-- **The copies rail** (desktop: right column; mobile: a dialog opened from the document bar) shows the copies as a pile of small sheets: one page when they agree, with this device's sheet slipped out, in violet, while it holds unsent changes. A collaborator's sheet, in their colour, slips the other way while theirs do. Beside the pile, in words, *This device*, *Server*, and each collaborator present have a precise state:
+- **The copies rail** (desktop: right column; mobile: a dialog opened from the document bar) shows the copies as a pile of small sheets: one page when they agree, with this device's sheet slipped out, in violet, while it holds unsent changes. A collaborator's sheet, in their colour, slips the other way while theirs do. Beside the pile stands the answer to "is my writing safe, and does everyone have it?" ("Everything here is stored", "22 edits are only on this device"). Below it every copy is listed the same way: its sheet, whose it is, how it is:
 
   | Replica | States |
   |---|---|
-  | This device | Saved on this device · Saving… · Not kept on this device · Couldn't save on this device |
-  | Server | Has all your changes · Missing *n* of your changes · Not reachable · Signed out · No access |
-  | Collaborator | Editing · Has unsent changes (from their presence) |
+  | This device | Saved. Opens offline too · Saving… · Not kept here · Couldn't save · No copy here |
+  | Server | Has all your edits · Storing your edits… · Not reachable, and why · Signed out · Access removed |
+  | Collaborator | Editing · Reading · Has edits still on the way (from their presence) |
 
-- **Wet ink.** Paragraphs edited since the server last confirmed get a carbon mark in the margin. The mark clears per paragraph as acknowledgements arrive. Offline, the marks show exactly which paragraphs exist only here.
+  The words hold still while someone writes and change once it is all stored and quiet for 0.8 s: good news may come a moment late, never early. They change in the same frame as the copy starts to move. The app can't know about edits on a device that is offline elsewhere, so it never claims that every copy is the same.
+
+- **Wet ink.** Paragraphs edited since the server last confirmed get a carbon mark in the margin. The mark fades once the paragraph is stored and has been left alone for a moment; writing brings it back at once. Offline, the marks show exactly which paragraphs exist only here.
 - **Offline is not an error.** The note is informational and sits inside the header, so losing the connection never moves the page. It counts *documents* with unsent edits; the exact number of *edits* is said in one place, the open document's own status. Editing is never blocked for documents that are on the device. Documents not on the device say so plainly.
+- **An earlier version is not the page.** It is on grey paper under a violet label that stays in view. Escape or *Back to the document* returns to the place you were reading.
+- **Lists hold their place.** A list whose length is known holds that many lines while it loads; one whose length isn't comes last. Search keeps the last results until newer ones arrive, and offline looks only at the titles on this device.
 - **Restores and recoveries are announced**, with who did them and how to undo (restore the "Before restoring…" version).
 - **Failures stay.** A message that something failed remains until it is dismissed, because it may say what to do next. News leaves after five seconds.
 - **Unavailable actions say why**, and the keyboard can reach them ("Needs a connection").
-- **Keyboard:** ⌘/Ctrl-K search, ⌘/Ctrl-S shows status (there is nothing to save manually), Escape closes panels. Every control is reachable by Tab, with a visible 2 px carbon focus ring.
+- **Keyboard:** ⌘/Ctrl-K search. Alt+F10 goes to the toolbar, the arrow keys move along it, Escape goes back to the text. Escape closes panels. Every control is reachable by Tab, with a visible 2 px carbon focus ring.
 
 ## 6. Motion and reduced motion
 
@@ -115,12 +119,16 @@ Shared motion is GSAP (`src/ui/motion.js`), and every movement starts from where
 
 | What | Time | Movement |
 |---|---|---|
-| Copies slipping out of line or back (the marks and the pile) | 240 ms | The only movement nobody asked for. A copy slips at once when it is cut off, or once an edit has waited a second; never for each keystroke. It comes back when everything is stored |
-| A menu | 140 ms in, 100 ms out; at once from the keyboard | Grows from the corner nearest its button |
+| Copies slipping out of line or back (the marks, the pile, a document's sheet in the list) | 240 ms | The only movement nobody asked for. A copy slips at once when it is cut off, or once an edit has waited a second; never for each keystroke. It comes back when everything is stored, and is violet until it lies in line again |
+| Wet ink drying | 400 ms | Fades, all marks together, 600 ms after the last edit in the paragraph |
+| A menu | 140 ms in, 100 ms out; at once from the keyboard | Grows from the corner nearest its button, upwards when there is no room below, so the page never moves to show it |
 | A dialog | 200 ms in, closes at once | Fades in with an 8 px rise; the shade fades with it |
 | The message at the bottom | 200 ms in, 140 ms out | Rises, and leaves the way it came |
+| This device's copy on the sign-in table | 600 ms part of the way in, 240 ms into line, 720 ms out and back | One step for each field finished; the server's answer |
+| The tabs of the sign-in sheet | 240 ms | What both forms share slides to its place |
+| The light under the sign-in table | 4.5 s, then still | Moves after a change, and draws nothing at rest |
 
-Anything opened from the keyboard, menus and every dialog included, appears at once, and a menu closed from it goes at once. Buttons answer a press immediately, with no transition. With `prefers-reduced-motion: reduce`, copies jump to their place and the rest only fades. The sign-in and landing pages still have their own CSS and spring motion; it moves to GSAP as those pages are reworked. The wet-ink marks do not yet fade when they dry.
+Anything opened from the keyboard, menus and every dialog included, appears at once, and a menu closed from it goes at once. Buttons answer a press immediately, with no transition. With `prefers-reduced-motion: reduce`, copies jump to their place and the rest only fades. The devices on the landing page have a spring of their own, driven by GSAP (see [landing-page-design.md](landing-page-design.md)).
 
 ## 7. Contrast verification
 
@@ -140,33 +148,34 @@ The public landing page is the exception ([ADR 0007](adr/0007-landing-page-graph
 
 ## 9. Sign-in pages
 
-`/signin` and `/register` share one layout route (`features/auth/AuthPages.jsx`), so the illustration beside the form keeps running while you switch between them. Styles are hand-written in `features/auth/auth.css` (no utility classes), scoped to `.ss-auth-*`.
+`/signin`, `/register` and `/invite/:token` share one layout route (`AuthLayout` in `features/auth/AuthPages.jsx`), so the table behind the form goes on as you move between them. Styles are hand-written in `features/auth/auth.css`.
 
-**The job.** Get people in quickly, and make the product's one idea visible to someone who arrives here first (often from an invitation link). The previous page put a live three-copy demo beside the form; it competed with the task. That demo now lives only on the landing page.
+**The job.** Get people in quickly, and make the product's one idea visible to someone who arrives here first, often from an invitation link.
 
-**The direction: registration.** The panel beside the form is the light table again, in two dimensions: the server's copy of a page on clear film (grey ink) and this device's copy on paper (violet ink), both printed with the same 45° halftone screen. The page has a title, a byline, a halftone picture and two paragraphs.
+**The direction: a sheet on the lit table.** The whole page is the light table, with ShaderGradient as the lamp under its glass. Two paper copies of the landing page's page ("Lab notes, week 6") lie on it, with the tabs *Server* and *This device*. The form is a sheet on top of them, and *Sign in* and *Create account* are its two tabs. What you type is in the writing face and in violet, because only this device has it, and turns to ink when the server accepts it. While you register, your name stands on the page as the flag other people will see. An invitation is the same sheet: who it is from, who it is for, what you can do, until when; the page behind carries the workspace's name.
+
+The owner asked for this on 2026-12-28. Before, the form stood beside a halftone drawing of two sheets, whose grey bars nobody could read.
 
 | Moment | The table | The words |
 |---|---|---|
-| Signed out | This device's copy lies out of register; where the two screens overlap they beat as moiré | "Not signed in on this device" |
-| Filling the form | The copy drifts at most halfway in. On *Create account* it starts blank and its lines print as the fields fill | |
-| Signing in | Further in; the button's registration mark hunts | "Signing in…" |
-| Success | It snaps into register: every dot lands on its twin, the targets coincide, the wet ink dries | "In step with the server", button "Signed in" |
-| Failure | It jolts back out | The error, in a `role="alert"` message |
+| Signed out | This device's copy lies out of line | "Not signed in on this device" |
+| Filling the form | It comes at most half way in, one step for each field finished; the light stirs, then rests | |
+| Signing in | Further in | "Signing in…" |
+| Success | Into line, and the app opens | "In step with the server", button "Signed in" |
+| Failure | Out, and back to where it rests | The problem, below the button, so nothing moves under a finger |
 
 Rejected: the split-screen template (brand gradient, testimonial, logo strip), floating labels, an eye icon for the password, a gradient button, fade-up entrances.
 
-**Layout.** Desktop: the form column (24 rem, anchored from the top so a message appearing pushes only what is below it) beside a sticky backlit pad, words in its lower third. Phones: a short band of the table under the bar, cropped close; its words stay in the accessibility tree.
+**Form details.** Labels above fields. *Show/Hide* for the password is a button in words. A *Caps Lock is on* note appears while it is. A new password shows its length as a rule of ticks, with "*n* more characters." in words. `autocomplete="username"` / `current-password` / `new-password` for password managers. An address typed on one tab is kept on the other.
 
-**Form details.** Labels above fields. The focus ring is a second plate around the field; it appears at once, so it keeps up with Tab. *Show/Hide password* is a text button whose accessible name says what it does. A *Caps Lock is on* note appears while it is. A new password shows its length as a rule of ticks that print in wet ink and dry at the minimum, with "*n* more characters." in words. `autocomplete="username"` / `current-password` / `new-password` for password managers. *Sign in / Create account* is a navigation switch (`aria-current`), and the shared fields morph between the two pages with the View Transitions API: words that change leave as the new ones arrive, and the name field prints in as the fields below move, all within 200 ms because the page takes no clicks until it ends. From the keyboard the pages change at once.
+**When no answer comes.** After ten seconds the page says so and offers *Try again*; a late yes still opens the app. If a registration went unanswered, the page says that it doesn't know whether the account exists, and trying again with the same details signs in to it if it does.
 
 **Technology.**
 
-- One WebGL 2 fragment shader (`registration-gl.js`), no library, under 11 KB of source gzipped together with its React and form code. It draws the glass, cutting grid, both sheets, halftone, registration targets and the lifted sheet's shadow; light themes overprint (multiply), dark themes add light (screen). The colours are CSS tokens read at runtime and re-read when the theme changes.
-- Poses, springs and layout are pure functions (`registration.js`, unit-tested). Springs step in fixed substeps, so motion keeps real time at any frame rate. Frames are drawn only while something moves (an e2e test asserts the table stops drawing).
-- The success moment holds the session change: `signIn`/`register` take a `beforeCommit` step, awaited after the server accepts and before the tab switches user, because that switch remounts the whole router.
-- Without WebGL 2, or after a lost context, the same sheets are a still SVG.
-- Reduced motion: the copy jumps to each pose, the entrance and jolt are skipped, the app opens without waiting, and view transitions are off.
+- The light (`Lamp.jsx`, `SignInLight.jsx`) is fetched once the page is idle, only on windows at least 64 rem wide, and never with reduced motion, data saver or without WebGL 2; the CSS light is there from the first paint and stays otherwise. It moves for 4.5 seconds after a change, then draws nothing (an e2e test asserts it).
+- ShaderGradient's shader goes beyond the colours it is given, so they are softened first; words on the glass keep at least 5.8 : 1 while it moves, in both themes.
+- What the page knows (how far the form is, where the copy lies, what to say when an attempt fails) is pure functions in `registration.js`, unit-tested.
+- The success moment holds the session change: `signIn`/`register` take a `beforeCommit` step, awaited after the server accepts and before the tab switches user, because that switch remounts the whole router. It lasts 240 ms, as long as the slide into line.
 
 ## 10. Design reviews
 

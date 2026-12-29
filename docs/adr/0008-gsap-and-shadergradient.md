@@ -17,10 +17,12 @@ ShaderGradient 2.4.25, tested with three r186, React 19.3 and React Three Fiber 
 
 ## Decision
 
-- `SignInLight.jsx` uses ShaderGradient's gradient but not its canvas. The canvas draws only on request; GSAP moves the shader's time and asks for each frame. The light settles within 4.5 seconds of appearing or being stirred, then draws nothing. With reduced motion it draws one picture. Only the `3d` light mode is allowed.
+- `SignInLight.jsx` uses ShaderGradient's gradient but not its canvas. The canvas draws only on request; GSAP moves the shader's time and asks for each frame. The light settles within 4.5 seconds of appearing or being stirred, then draws nothing. With reduced motion it isn't fetched. Only the `3d` light mode is allowed.
 - `three-for-r3f.js`, which `three` resolves to, names just the classes React Three Fiber and ShaderGradient use, all shared by three's two builds. The sign-in light imports the classic renderer as `three-webgl`.
+- The light is on `/signin`, `/register` and `/invite` (`Lamp.jsx`), fetched when the page is idle.
+- The shader goes beyond its first two colours, by up to three times their difference from the third. `lampColours()` softens them, or the light ends in black or glare and the words on the glass can't be read.
 - The light is a lazy chunk in `assets/3d/`, outside the service worker's precache. Offline, and on small screens, the page keeps its CSS background.
-- New motion is written with GSAP and `useGSAP`. Existing motion moves to it as each screen is reworked.
+- New motion is written with GSAP and `useGSAP`. All of the interface's own motion now uses it.
 
 ## Consequences
 

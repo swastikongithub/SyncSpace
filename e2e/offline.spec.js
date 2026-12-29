@@ -64,6 +64,7 @@ test('signing out while offline keeps unsent work on the device and says the ser
   // Back online and signed in again on the same device: the kept edits are sent in the
   // background, without anyone opening the document.
   await context.setOffline(false);
+  await expect(page.getByText('The server has ended your session too.')).toBeVisible();
   await page.getByLabel('Email').fill(account.email);
   await page.getByLabel('Password', { exact: true }).fill(account.password);
   await page.getByRole('button', { name: 'Sign in' }).click();

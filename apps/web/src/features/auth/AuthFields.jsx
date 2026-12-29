@@ -1,122 +1,96 @@
-// Form controls for the sign-in pages, styled by auth.css. Labels sit above the field; hints and
-// errors are wired to the input for assistive technology. The focus ring is a second, carbon plate
-// around the field, like the plates on the table beside the form.
+// The lines to write on, for the sign-in pages (auth.css). Labels sit above; what is typed is in the
+// writing face and in wet ink until the server has it. Each field keeps room for one line of hint or
+// error, so neither moves what is below. Errors are wired to the input for assistive technology.
 import { useId, useState } from 'react';
-import { CircleAlert, ArrowBigUp } from 'lucide-react';
+import { CircleAlert } from 'lucide-react';
 
-function Described({ id, hint, error, extra }) {
+function Line({ id, label, aside, hint, error, children }) {
   return (
-    <>
-      {extra}
+    <div className="ss-field">
+      <div className="ss-field-head">
+        <label htmlFor={id}>{label}</label>
+        {aside}
+      </div>
+      {children}
       {error ? (
-        <p id={`${id}-error`} className="ss-auth-error">
+        <p id={`${id}-error`} className="ss-field-note ss-field-note--error">
           <CircleAlert aria-hidden="true" size={16} strokeWidth={2.25} />
-          {error}
+          <span>{error}</span>
         </p>
       ) : (
-        hint && (
-          <p id={`${id}-hint`} className="ss-auth-hint">
-            {hint}
-          </p>
-        )
+        <p id={`${id}-hint`} className="ss-field-note">
+          {hint}
+        </p>
       )}
-    </>
-  );
-}
-
-function describedBy(id, { hint, error, more = [] }) {
-  return [error ? `${id}-error` : hint ? `${id}-hint` : null, ...more].filter(Boolean).join(' ') || undefined;
-}
-
-/**
- * @param {{ label: string, hint?: React.ReactNode, error?: string | null, name: string }} props
- *   name: also the field's view-transition name, so it keeps its place between the two pages.
- */
-export function AuthField({ label, hint, error, name, ...input }) {
-  const id = useId();
-  return (
-    <div className="ss-auth-field" style={{ viewTransitionName: `auth-field-${name}` }}>
-      <label htmlFor={id} className="ss-auth-label">
-        {label}
-      </label>
-      <div className="ss-auth-control">
-        <input
-          id={id}
-          name={name}
-          className="ss-auth-input"
-          aria-invalid={error ? 'true' : undefined}
-          aria-describedby={describedBy(id, { hint, error })}
-          {...input}
-        />
-      </div>
-      <Described id={id} hint={hint} error={error} />
     </div>
   );
 }
 
+const described = (id, hint, error) => (error ? `${id}-error` : hint ? `${id}-hint` : undefined);
+
+/** @param {{ label: string, name: string, hint?: React.ReactNode, error?: string }} props */
+export function Field({ label, hint, error, ...input }) {
+  const id = useId();
+  return (
+    <Line id={id} label={label} hint={hint} error={error}>
+      <input id={id} className="ss-field-input" aria-invalid={error ? 'true' : undefined} aria-describedby={described(id, hint, error)} {...input} />
+    </Line>
+  );
+}
+
 /**
- * A password field with a show/hide switch and a Caps Lock warning.
- * @param {{ minLength?: number }} props  minLength: shows a rule of ticks filling to that length.
+ * A password, with a show/hide switch and a Caps Lock note.
+ * @param {{ minLength?: number }} props  minLength: the line below is printed in that many ticks.
  */
-export function PasswordField({ label = 'Password', hint, error, minLength, value, onChange, ...input }) {
+export function PasswordField({ hint, error, minLength, ...input }) {
   const id = useId();
   const [visible, setVisible] = useState(false);
   const [capsLock, setCapsLock] = useState(false);
   const checkCaps = (event) => setCapsLock(Boolean(event.getModifierState?.('CapsLock')));
-  const met = minLength ? value.length >= minLength : false;
-
-  const rule = minLength ? (
-    <div className="ss-auth-rule" aria-hidden="true" data-met={met || undefined}>
-      {Array.from({ length: minLength }, (_, index) => (
-        <span key={index} data-on={index < value.length || undefined} />
-      ))}
-    </div>
-  ) : null;
+  const { length } = input.value;
 
   return (
-    <div className="ss-auth-field" style={{ viewTransitionName: 'auth-field-password' }}>
-      <label htmlFor={id} className="ss-auth-label">
-        {label}
-      </label>
-      <div className="ss-auth-control ss-auth-control--password">
+    <Line
+      id={id}
+      label="Password"
+      hint={hint}
+      error={error}
+      aside={
+        <span role="status" className="ss-field-caps">
+          {capsLock && 'Caps Lock is on'}
+        </span>
+      }
+    >
+      <div className="ss-field-password">
         <input
           id={id}
           name="password"
           type={visible ? 'text' : 'password'}
-          className="ss-auth-input"
-          value={value}
-          onChange={onChange}
+          className="ss-field-input"
           onKeyDown={checkCaps}
           onKeyUp={checkCaps}
           onBlur={() => setCapsLock(false)}
           aria-invalid={error ? 'true' : undefined}
-          aria-describedby={describedBy(id, { hint, error, more: capsLock ? [`${id}-caps`] : [] })}
+          aria-describedby={described(id, hint, error)}
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
           {...input}
         />
-        <button type="button" className="ss-auth-reveal" aria-controls={id} onClick={() => setVisible((current) => !current)}>
-          {visible ? 'Hide' : 'Show'}
-          <span className="ss-auth-visually-hidden"> password</span>
+        <button type="button" className="ss-field-reveal" aria-controls={id} onClick={() => setVisible((current) => !current)}>
+          <span>
+            {visible ? 'Hide' : 'Show'}
+            <span className="sr-only"> password</span>
+          </span>
         </button>
+        {minLength && (
+          <span className="ss-field-ticks" aria-hidden="true" data-met={length >= minLength || undefined}>
+            {Array.from({ length: minLength }, (_, index) => (
+              <span key={index} data-on={index < length || undefined} />
+            ))}
+          </span>
+        )}
       </div>
-      <Described
-        id={id}
-        hint={hint}
-        error={error}
-        extra={
-          <>
-            {rule}
-            {capsLock && (
-              <p id={`${id}-caps`} className="ss-auth-caps" role="status">
-                <ArrowBigUp aria-hidden="true" size={16} strokeWidth={2.25} />
-                Caps Lock is on
-              </p>
-            )}
-          </>
-        }
-      />
-    </div>
+    </Line>
   );
 }

@@ -22,8 +22,8 @@ test('the phone layout keeps writing first and puts sync status one tap away', a
   // The desktop document tray is not shown; the back control returns to the list.
   await expect(page.getByRole('navigation', { name: 'Documents in this workspace' })).toBeHidden();
   await statusButton(page).click();
-  const panel = page.getByRole('dialog', { name: 'Sync status' });
-  await expect(panel.getByText('Has all your changes')).toBeVisible();
+  const panel = page.getByRole('dialog', { name: 'Copies of this document' });
+  await expect(panel.getByText('Has all your edits')).toBeVisible();
   await panel.getByRole('button', { name: 'Close' }).click();
 
   await page.getByRole('link', { name: 'Back to documents' }).click();

@@ -20,8 +20,11 @@ export function RootLayout() {
         Skip to content
       </a>
       <Outlet />
-      <SessionEndedDialog />
-      <UpdatePrompt />
+      {/* Standing notes, one above the other, clear of the header and of each other. */}
+      <div className="ss-notes fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 flex flex-col gap-2 sm:left-auto sm:items-end">
+        <SessionEndedDialog />
+        <UpdatePrompt />
+      </div>
       <ScrollRestoration />
     </>
   );

@@ -3,6 +3,55 @@
 @import '@fontsource-variable/literata/opsz-italic.css';
 @import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
 
+/* Until the two typefaces arrive, the page is set in fonts the device already has, stretched to
+   the same width and height, so nothing moves when they do. Measured against the app's own words. */
+@font-face {
+  font-family: 'Interface Fallback';
+  font-weight: 100 559;
+  src: local('Arial'), local('Liberation Sans'), local('Roboto');
+  size-adjust: 97.9%;
+  ascent-override: 100.1%;
+  descent-override: 32.7%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Interface Fallback';
+  font-weight: 560 900;
+  src: local('Arial Bold'), local('Liberation Sans Bold'), local('Roboto Bold');
+  size-adjust: 96.6%;
+  ascent-override: 101.4%;
+  descent-override: 33.1%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Writing Fallback';
+  font-weight: 100 499;
+  src: local('Georgia');
+  size-adjust: 106.5%;
+  ascent-override: 110.8%;
+  descent-override: 29.1%;
+  line-gap-override: 0%;
+}
+/* The landing page's headline (540): letters drawn for large sizes are wider. */
+@font-face {
+  font-family: 'Writing Fallback';
+  font-weight: 500 559;
+  src: local('Georgia');
+  size-adjust: 110.3%;
+  ascent-override: 107%;
+  descent-override: 28.1%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Writing Fallback';
+  font-weight: 560 900;
+  src: local('Georgia Bold');
+  size-adjust: 95.8%;
+  ascent-override: 123.2%;
+  descent-override: 32.4%;
+  line-gap-override: 0%;
+}
+
 /* ---------------------------------------------------------------------------------------
    Tokens. Named for the carbon-copy concept (see docs/design.md):
    desk = the surface around documents, sheet = the document, ink = text,
@@ -109,8 +158,8 @@
   --color-caution-wash: var(--caution-wash);
   --color-ply: var(--ply);
   --color-ply-ink: var(--ply-ink);
-  --font-ui: 'Atkinson Hyperlegible Next Variable', 'Segoe UI', system-ui, sans-serif;
-  --font-writing: 'Literata Variable', 'Iowan Old Style', Georgia, serif;
+  --font-ui: 'Atkinson Hyperlegible Next Variable', 'Interface Fallback', 'Segoe UI', system-ui, sans-serif;
+  --font-writing: 'Literata Variable', 'Writing Fallback', 'Iowan Old Style', Georgia, serif;
   --font-code: ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace;
   --shadow-sheet: var(--shadow-sheet);
   --shadow-lifted: var(--shadow-lifted);
@@ -210,8 +259,17 @@
   padding-bottom: 30vh;
   overflow-wrap: anywhere;
 }
+/* A space at the end of a full line stays there, rather than starting the next one. */
+.ProseMirror.ss-prose {
+  white-space: pre-wrap;
+}
 .ss-prose > * + * {
   margin-top: 0.85em;
+}
+/* Each paragraph reads in the direction of its own first letters. */
+.ss-prose :is(h1, h2, h3, p) {
+  unicode-bidi: plaintext;
+  text-align: start;
 }
 .ss-prose .ss-title {
   font-family: var(--font-writing);
@@ -292,17 +350,75 @@
 }
 .ss-prose ul[data-type='taskList'] li {
   display: flex;
-  gap: 0.6rem;
   align-items: flex-start;
+}
+.ss-prose ul[data-type='taskList'] li > div {
+  flex: 1;
+  min-width: 0;
+  margin-left: 0.25rem;
 }
 .ss-prose ul[data-type='taskList'] li > label {
   flex: none;
-  margin-top: 0.38em;
 }
-.ss-prose ul[data-type='taskList'] li > label input {
+/* The box is drawn in the middle of the first line; what can be pressed is larger than what is seen. */
+.ss-prose ul[data-type='taskList'] input {
+  display: grid;
+  place-items: center;
+  appearance: none;
+  width: 1.75rem;
+  height: 1.7em;
+  margin-left: -0.35rem;
+  font: inherit;
+  border-radius: 3px;
+}
+.ss-prose ul[data-type='taskList'] input::before {
+  content: '';
+  grid-area: 1 / 1;
   width: 1.05rem;
   height: 1.05rem;
-  accent-color: var(--carbon);
+  border: 1.5px solid var(--rule-strong);
+  border-radius: 2px;
+}
+.ss-prose ul[data-type='taskList'] input:hover::before {
+  border-color: var(--ink);
+}
+.ss-prose ul[data-type='taskList'] input:checked::before {
+  border-color: var(--carbon);
+  background: var(--carbon);
+}
+.ss-prose ul[data-type='taskList'] input:checked::after {
+  content: '';
+  grid-area: 1 / 1;
+  width: 0.7rem;
+  height: 0.7rem;
+  background: var(--sheet);
+  clip-path: polygon(14% 47%, 0 61%, 39% 100%, 100% 25%, 86% 12%, 38% 71%);
+}
+.ss-prose[contenteditable='false'] ul[data-type='taskList'] input {
+  pointer-events: none;
+}
+@media (pointer: coarse) {
+  .ss-prose ul[data-type='taskList'] li {
+    margin-top: 0;
+  }
+  .ss-prose ul[data-type='taskList'] input {
+    width: 2.75rem;
+    height: 2.75rem;
+    margin-left: -0.85rem;
+  }
+  .ss-prose ul[data-type='taskList'] li > div {
+    margin-left: 0;
+    padding-block: calc((2.75rem - 1.7em) / 2) 0;
+  }
+}
+@media (forced-colors: active) {
+  .ss-prose ul[data-type='taskList'] input {
+    appearance: auto;
+  }
+  .ss-prose ul[data-type='taskList'] input::before,
+  .ss-prose ul[data-type='taskList'] input::after {
+    content: none;
+  }
 }
 .ss-prose ul[data-type='taskList'] li[data-checked='true'] > div {
   color: var(--graphite);
@@ -316,15 +432,17 @@
 }
 .ss-prose .is-empty::before {
   content: attr(data-placeholder);
-  color: var(--graphite);
-  opacity: 0.7;
+  color: color-mix(in oklab, var(--graphite) 85%, var(--sheet));
   float: left;
   height: 0;
   pointer-events: none;
 }
+.ss-prose[contenteditable='true'] > .ss-title + p.is-empty:last-child::before {
+  content: 'Start writing…';
+}
 
 /* Wet ink: blocks with changes the server has not yet confirmed. A carbon rule in the margin
-   that goes when the acknowledgement arrives. */
+   that fades once they are stored (src/editor/pending-ink.js sets the strength of .ss-drying). */
 .ss-prose > .ss-wet {
   position: relative;
 }
@@ -339,7 +457,8 @@
   background: var(--wet);
 }
 
-/* Collaborator carets and selections, coloured by ply. */
+/* Collaborators' carets and selections, coloured by ply. A small tab marks each caret, between the
+   lines; the name shows for a moment when they start, and when pointed at (caret-names.js). */
 .ss-caret {
   position: relative;
   margin-left: -1px;
@@ -348,12 +467,36 @@
   word-break: normal;
   pointer-events: none;
 }
-.ss-caret__label {
+.ss-caret::before,
+.ss-caret::after {
+  content: '';
   position: absolute;
+  left: -4px;
+  top: -4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+  background: var(--ply-ink);
+}
+/* What can be pointed at is larger than what is seen. */
+.ss-caret::after {
+  left: -9px;
+  top: -9px;
+  width: 16px;
+  height: 16px;
+  background: none;
+  pointer-events: auto;
+}
+.ss-caret__label {
+  display: none;
+  position: absolute;
+  max-width: min(14rem, 60vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
   left: -2px;
   bottom: 100%;
   padding: 1px 6px 2px;
-  border-radius: 4px 4px 4px 0;
+  border-radius: 4px;
   font-family: var(--font-ui);
   font-size: 0.72rem;
   font-weight: 650;
@@ -363,6 +506,13 @@
   background: var(--ply-ink);
   user-select: none;
 }
+.ss-caret[data-named] .ss-caret__label {
+  display: block;
+}
+.ss-caret[data-below] .ss-caret__label {
+  top: 100%;
+  bottom: auto;
+}
 .ss-remote-selection {
   background: color-mix(in oklab, var(--ply-ink) 22%, transparent);
 }
@@ -370,21 +520,37 @@
 /* ---------------------------------------------------------------------------------------
    Registration: copies in and out of register
    --------------------------------------------------------------------------------------- */
-/* The plates and sheets themselves are moved by useRegister (src/ui/motion.js). */
+/* The plates and sheets themselves are moved by placeCopy (src/ui/motion.js). A plate is violet for
+   as long as it is out of line. */
+.ss-plate[data-out] {
+  --plate: var(--wet);
+}
 
-/* The shade behind a dialog, dark in both themes. --scrim is its strength while it fades in. */
+/* The shade behind a dialog, dark in both themes. --scrim is its strength while it fades in. Only
+   the shade takes it from the dialog: inherited by the contents, it made the browser work out the
+   style of everything in the dialog again for every frame. */
+@property --scrim {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
 .ss-dialog::backdrop {
+  --scrim: inherit;
   background: rgb(var(--scrim-ink) / calc(0.45 * var(--scrim, 1)));
 }
 
-/* Nothing moves, but colours and fades keep their short transitions. */
+/* A standing note at the bottom (session ended, new version) never hides the end of the page. */
+body:has(.ss-notes > [role='status']) {
+  padding-bottom: 5rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-property: opacity, color, background-color, border-color !important;
+    transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
 }

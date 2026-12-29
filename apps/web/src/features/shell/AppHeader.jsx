@@ -37,7 +37,7 @@ function WorkspaceSwitcher({ workspace }) {
       items={items}
       trigger={
         <button type="button" className="flex h-11 w-full min-w-0 sm:h-10 items-center gap-1.5 rounded-md px-2 font-semibold text-ink hover:bg-ink/6 active:bg-ink/10 sm:max-w-xs">
-          <span className="truncate">{workspace?.name ?? 'Workspace'}</span>
+          <span dir="auto" className="truncate">{workspace?.name ?? 'Workspace'}</span>
           <ChevronDown aria-hidden="true" size={16} className="flex-none text-graphite" />
         </button>
       }
@@ -45,7 +45,7 @@ function WorkspaceSwitcher({ workspace }) {
   );
 }
 
-function AccountMenu() {
+export function AccountMenu() {
   const { user } = useAuth();
   const { docs } = useLocalData();
   const [signingOut, setSigningOut] = useState(false);

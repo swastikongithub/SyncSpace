@@ -60,12 +60,24 @@ export function invalidate(prefix) {
 export function setData(key, updater) {
   const current = getEntry(key);
   const data = typeof updater === 'function' ? updater(current.data) : updater;
-  setEntry(key, { status: 'success', data, error: null, source: 'network', updatedAt: Date.now() });
+  // A list that came from this device stays one: this replaced a detail of it, not the list.
+  setEntry(key, { status: 'success', data, error: null, source: current.source ?? 'network', updatedAt: Date.now() });
 }
 
 export function clearAll() {
   entries.clear();
   for (const key of listeners.keys()) notify(key);
+}
+
+/**
+ * After the same person signs in again: what is on screen stays while a fresh copy loads, and
+ * anything not on screen is forgotten, to be loaded when it is next needed.
+ */
+export function refreshAll() {
+  for (const key of [...entries.keys()]) {
+    if (listeners.get(key)?.size) void load(key, { force: true });
+    else entries.delete(key);
+  }
 }
 
 /**

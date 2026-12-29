@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CircleAlert, X } from 'lucide-react';
 import { gsap, reducedMotion, TIME, useGSAP } from './motion.js';
 
@@ -10,17 +10,51 @@ const AnnouncerContext = createContext(() => {});
  */
 function Toast({ toast, shown, onDismiss }) {
   const ref = useRef(null);
+  const place = useRef(null);
+  // A popover, shown anew for each message, lies above a dialog that is open; otherwise what went
+  // wrong in the dialog would be said behind its shade.
+  useLayoutEffect(() => {
+    if (!toast || !place.current.showPopover) return; // older browsers: an ordinary box, still readable
+    if (place.current.matches(':popover-open')) place.current.hidePopover();
+    place.current.showPopover();
+  }, [toast]);
   useGSAP(
     () => {
       const away = reducedMotion() ? 0 : 12;
       const hidden = Number(gsap.getProperty(ref.current, 'opacity')) === 0;
       if (shown && hidden) gsap.set(ref.current, { y: away });
-      gsap.to(ref.current, shown ? { autoAlpha: 1, y: 0, duration: TIME.panel } : { autoAlpha: 0, y: away, duration: TIME.menu });
+      gsap.to(
+        ref.current,
+        shown
+          ? { autoAlpha: 1, y: 0, duration: TIME.panel }
+          : { autoAlpha: 0, y: away, duration: TIME.menu, onComplete: () => place.current?.hidePopover?.() },
+      );
     },
     { dependencies: [shown] },
   );
+  // A phone's on-screen keyboard covers the bottom of the window: sit above it.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!shown || !viewport) return undefined;
+    const lift = () => {
+      const covered = document.documentElement.clientHeight - viewport.offsetTop - viewport.height;
+      place.current.style.translate = covered > 40 && viewport.scale === 1 ? `0 ${-covered}px` : '';
+    };
+    lift();
+    viewport.addEventListener('resize', lift);
+    viewport.addEventListener('scroll', lift);
+    return () => {
+      viewport.removeEventListener('resize', lift);
+      viewport.removeEventListener('scroll', lift);
+    };
+  }, [shown]);
+
   return (
-    <div className="pointer-events-none fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 flex justify-center">
+    <div
+      ref={place}
+      popover="manual"
+      className="pointer-events-none fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] top-auto m-0 w-auto justify-center overflow-visible border-0 bg-transparent p-0 text-ink [&:popover-open]:flex"
+    >
       <div
         ref={ref}
         inert={!shown}

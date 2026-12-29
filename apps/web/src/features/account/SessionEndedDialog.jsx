@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../app/auth.jsx';
 import { useLocalData } from '../../app/local-data.jsx';
 import { ApiError } from '../../lib/api.js';
@@ -18,6 +18,9 @@ function ReauthenticateForm({ email, onDismiss }) {
   // else, below the buttons, so it moves nothing. `again`: the same details may work.
   const [problem, setProblem] = useState(null);
   const [busy, setBusy] = useState(false);
+  const notice = useRef(null);
+  // On a low window, such as a phone with its keyboard up, the dialog scrolls to what went wrong.
+  useEffect(() => void notice.current?.scrollIntoView({ block: 'nearest' }), [problem]);
 
   async function submit(event) {
     event.preventDefault();
@@ -82,9 +85,11 @@ function ReauthenticateForm({ email, onDismiss }) {
         </Button>
       </div>
       {problem?.message && (
-        <Notice tone={problem.offline ? 'caution' : 'error'} role="alert">
-          {problem.message}
-        </Notice>
+        <div ref={notice}>
+          <Notice tone={problem.offline ? 'caution' : 'error'} role="alert">
+            {problem.message}
+          </Notice>
+        </div>
       )}
     </form>
   );

@@ -460,6 +460,14 @@ test.describe('answers', () => {
     const again = ended.getByRole('button', { name: 'Try again' });
     expect(await again.boundingBox()).toEqual(before);
 
+    // As low as a phone's window with its keyboard up: the words are still in sight.
+    await page.setViewportSize({ width: 390, height: 400 });
+    await context.setOffline(true);
+    await again.click();
+    await expect(ended.getByRole('alert')).toContainText('You’re offline');
+    await expect(ended.getByRole('alert')).toBeInViewport({ ratio: 1 });
+    await context.setOffline(false);
+
     await page.unroute('**/api/auth/login');
     await again.click();
     await expect(ended).toBeHidden();

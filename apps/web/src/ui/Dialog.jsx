@@ -54,7 +54,7 @@ export function Dialog({ open, onClose, title, description, children, size = 'md
       onClick={(event) => {
         if (dismissible && event.target === ref.current) onClose?.();
       }}
-      className={`ss-dialog ${placement === 'top' ? 'mx-auto mb-auto mt-[min(12dvh,7rem)]' : 'm-auto'} max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto overscroll-contain ${width} rounded-lg bg-sheet p-0 text-ink shadow-lifted`}
+      className={`ss-dialog ${placement === 'top' ? 'mx-auto mb-auto mt-[min(12dvh,7rem)] max-h-[calc(100dvh-min(12dvh,7rem)-1rem)]' : 'm-auto max-h-[calc(100dvh-2rem)]'} w-[calc(100%-2rem)] overflow-y-auto overscroll-contain ${width} rounded-lg bg-sheet p-0 text-ink shadow-lifted`}
     >
       {open && (
         <div className="flex flex-col gap-5 p-5 sm:p-6">

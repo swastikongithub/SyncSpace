@@ -98,7 +98,7 @@ export function BackgroundSync() {
             // Nobody has this document open to see it go.
             onRecovery: ({ stored, uploaded }) =>
               announce(
-                `A collaborator deleted some of the text you wrote offline in “${meta.title || 'Untitled'}”.${
+                `Some of the text you wrote offline in “${meta.title || 'Untitled'}” is gone: the passage it was in had been deleted.${
                   uploaded ? ' Your copy from before is in its History.' : stored ? ' Your copy from before is kept on this device.' : ''
                 }`,
                 { urgent: true },

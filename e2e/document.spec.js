@@ -428,7 +428,7 @@ test('offline words inside a passage someone deleted are kept, and sent later if
   let refuse = true;
   await other.route('**/versions/recovered', (route) => (refuse ? route.abort() : route.continue()));
   await other.context().setOffline(false);
-  const note = other.getByRole('group', { name: 'A collaborator deleted some of the text you wrote offline' });
+  const note = other.getByRole('group', { name: 'Some of the text you wrote offline is gone' });
   await expect(note).toContainText('kept on this device');
   expect(await sheetTop(other)).toBe(before);
   await note.getByRole('button', { name: 'Open history' }).click();
@@ -457,7 +457,7 @@ test('offline words lost while the document is closed are kept in its history, a
   await other.getByRole('link', { name: 'Members' }).click();
   await deleteParagraph(page, 'Doomed');
   await other.context().setOffline(false);
-  await expect(other.getByText(/^A collaborator deleted some of the text you wrote offline in “.+”\. Your copy from before is in its History\.$/).last()).toBeVisible();
+  await expect(other.getByText(/^Some of the text you wrote offline in “.+” is gone: the passage it was in had been deleted\. Your copy from before is in its History\.$/).last()).toBeVisible();
   await page.getByRole('button', { name: 'History' }).click();
   await expect(page.getByRole('button', { name: /^Offline copy from Late/ })).toHaveCount(1);
   await other.context().close();
@@ -477,4 +477,55 @@ test('the list of documents beside the page stays where it is while the workspac
   answer();
   await expect(page.getByRole('button', { name: 'New document' })).toBeVisible();
   expect((await list.boundingBox()).y).toBe(top);
+});
+
+test('buttons keep their place and size while the server takes its time', async ({ page }) => {
+  await startDocument(page, 'Patient');
+  await page.route(/\/api\/documents\/[a-f0-9]+\/(versions|trash)$/, async (route) => {
+    if (route.request().method() === 'POST') await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+  const places = (...buttons) => Promise.all(buttons.map((button) => button.boundingBox()));
+  await page.getByRole('button', { name: 'History' }).click();
+  const save = page.locator('form button[type=submit]');
+  const field = page.getByLabel(/^Name this version/);
+  const before = await places(save, field);
+  await save.click();
+  await expect(save).toHaveAttribute('aria-disabled', 'true');
+  expect(await places(save, field)).toEqual(before);
+  await expect(page.getByRole('button', { name: /^Saved by Patient/ })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Document actions' }).click();
+  await page.getByRole('menuitem', { name: 'Move to trash…' }).click();
+  const keep = page.getByRole('button', { name: 'Keep it' });
+  const move = page.getByRole('button', { name: 'Move to trash', exact: true });
+  await expect(keep).toBeFocused();
+  await expect.poll(async () => page.getByRole('dialog').evaluate((dialog) => dialog.getAnimations().length + (dialog.style.transform ? 1 : 0))).toBe(0);
+  const still = await places(keep, move);
+  await move.click();
+  await expect(move).toHaveAttribute('aria-disabled', 'true');
+  expect(await places(keep, move)).toEqual(still);
+});
+
+test('a message never covers a standing note, and the browser’s tab names the document', async ({ page, browser }) => {
+  await startDocument(page, 'Owner', 'Field notes');
+  await expect(page).toHaveTitle('Field notes - SyncSpace');
+  await page.getByRole('button', { name: 'History' }).click();
+  await page.getByRole('button', { name: 'Save version' }).click();
+  await expect(page.getByRole('button', { name: /^Saved by Owner/ })).toBeVisible();
+  const { other } = await withColleague(browser, page, 'Guest');
+  await other.setViewportSize({ width: 390, height: 760 });
+  await page.getByRole('button', { name: 'History' }).click();
+  await page.getByRole('button', { name: /^Saved by Owner/ }).click();
+  await page.getByRole('button', { name: 'Restore this version' }).click();
+  await page.getByRole('button', { name: 'Restore version', exact: true }).click();
+  const note = other.getByRole('group', { name: 'Owner restored an earlier version' });
+  await expect(note).toBeVisible();
+  await other.getByRole('button', { name: 'Document actions' }).click();
+  await other.getByRole('menuitem', { name: 'Pin to top of list' }).click();
+  const message = other.locator('[popover] p', { hasText: 'Pinned to the top of the list.' });
+  await expect(message).toBeVisible();
+  const bottom = (await message.boundingBox()).y + (await message.boundingBox()).height;
+  expect(bottom).toBeLessThan((await note.boundingBox()).y);
+  await other.context().close();
 });

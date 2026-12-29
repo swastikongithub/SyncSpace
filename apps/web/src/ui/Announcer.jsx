@@ -32,13 +32,18 @@ function Toast({ toast, shown, onDismiss }) {
     },
     { dependencies: [shown] },
   );
-  // A phone's on-screen keyboard covers the bottom of the window: sit above it.
+  // Sit above a standing note in the same place (see RootLayout), whose buttons it would cover,
+  // and above a phone's on-screen keyboard, which covers the bottom of the window.
   useEffect(() => {
     const viewport = window.visualViewport;
     if (!shown || !viewport) return undefined;
     const lift = () => {
       const covered = document.documentElement.clientHeight - viewport.offsetTop - viewport.height;
-      place.current.style.translate = covered > 40 && viewport.scale === 1 ? `0 ${-covered}px` : '';
+      const keyboard = covered > 40 && viewport.scale === 1 ? covered : 0;
+      const notes = document.querySelector('.ss-notes')?.getBoundingClientRect();
+      const box = ref.current.getBoundingClientRect();
+      const note = notes?.height > 0 && notes.left < box.right && notes.right > box.left ? notes.height + 8 : 0;
+      place.current.style.translate = keyboard || note ? `0 ${-Math.max(keyboard, note)}px` : '';
     };
     lift();
     viewport.addEventListener('resize', lift);
@@ -47,7 +52,7 @@ function Toast({ toast, shown, onDismiss }) {
       viewport.removeEventListener('resize', lift);
       viewport.removeEventListener('scroll', lift);
     };
-  }, [shown]);
+  }, [toast, shown]);
 
   return (
     <div

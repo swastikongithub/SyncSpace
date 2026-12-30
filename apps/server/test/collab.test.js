@@ -1,9 +1,9 @@
 import * as encoding from 'lib0/encoding';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import * as Y from 'yjs';
 import { CloseCode, decodeMessage, encodeAwareness, encodeSyncStep1, encodeUpdate, MessageType } from '@syncspace/shared/protocol';
-import { DocUpdate } from '../src/collab/models.js';
+import { DocCheckpoint, DocUpdate } from '../src/collab/models.js';
 import { Document } from '../src/documents/model.js';
 import {
   addMember,
@@ -201,6 +201,31 @@ describe('real-time collaboration', () => {
     await waitForSynced(fresh);
     expect(bodyText(fresh.doc)).toContain('before graceful restart');
     expect(bodyText(fresh.doc)).toContain('before crash');
+  });
+
+  it('keeps everyone waiting for a document when the first to ask leaves before it has loaded', async () => {
+    const doc = await createDocument(owner, workspace.id, 'Slow to load');
+    // Hold the document's load until the first person has gone and the second is waiting for it.
+    let finishLoading;
+    const held = new Promise((resolve) => (finishLoading = resolve));
+    const findOne = DocCheckpoint.findOne.bind(DocCheckpoint);
+    const spy = vi.spyOn(DocCheckpoint, 'findOne').mockImplementation((...args) => ({ lean: () => held.then(() => findOne(...args).lean()) }));
+    try {
+      const first = rawSocket(doc.id, { cookie: owner.cookie });
+      await waitFor(() => spy.mock.calls.length === 1, { message: 'the document to start loading' });
+      const second = track(openSession(harness, editor, doc.id));
+      await second.start();
+      await waitFor(() => second.state.connection === 'handshaking', { message: 'the second person to be waiting' });
+      first.terminate();
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      finishLoading();
+      await waitForSynced(second);
+      appendParagraph(second.doc, 'Not left behind');
+      await waitForDurable(second, 'the second person’s change to be stored');
+    } finally {
+      finishLoading();
+      spy.mockRestore();
+    }
   });
 
   it('a reconnecting client catches up without duplicating or losing changes', async () => {

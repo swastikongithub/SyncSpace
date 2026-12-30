@@ -91,6 +91,19 @@ export function createCollabService({ config, logger, authenticate, sessions, me
     }
   }
 
+  /**
+   * Runs `join(room)` on the document's live room, loading it first if needed. Several callers can
+   * wait for one load, and one that no longer needs the room may start unloading it before the next
+   * has joined, who would then sit in a room that never answers. So the check and `join`, which must
+   * be synchronous, happen in one step.
+   */
+  async function joinRoom(docId, workspaceId, join) {
+    for (;;) {
+      const room = await acquireRoom(docId, workspaceId);
+      if (!room.closed && !rooms.get(docId)?.unloading) return join(room);
+    }
+  }
+
   function liveRoom(docId) {
     const entry = rooms.get(docId);
     return entry?.room && !entry.room.closed && !entry.unloading ? entry.room : null;
@@ -101,8 +114,10 @@ export function createCollabService({ config, logger, authenticate, sessions, me
    * (rename, snapshot, restore) cannot race an idle unload.
    */
   async function withRoom(docId, workspaceId, fn) {
-    const room = await acquireRoom(docId, workspaceId);
-    room.leases += 1;
+    const room = await joinRoom(docId, workspaceId, (live) => {
+      live.leases += 1;
+      return live;
+    });
     try {
       return await fn(room);
     } finally {
@@ -200,15 +215,16 @@ export function createCollabService({ config, logger, authenticate, sessions, me
       workspaceId: access.document.workspaceId,
       docId,
     });
-    const room = await acquireRoom(docId, access.document.workspaceId);
-    if (ws.readyState !== ws.OPEN) {
-      if (room.conns.size === 0) void unloadRoom(room);
-      return;
-    }
-    room.addConnection(candidate);
-    connections.add(candidate);
-    conn = candidate;
-    for (const data of pending.splice(0)) process(conn, data);
+    await joinRoom(docId, access.document.workspaceId, (room) => {
+      if (ws.readyState !== ws.OPEN) {
+        if (room.conns.size === 0) void unloadRoom(room);
+        return;
+      }
+      room.addConnection(candidate);
+      connections.add(candidate);
+      conn = candidate;
+      for (const data of pending.splice(0)) process(conn, data);
+    });
   }
 
   function process(conn, data) {

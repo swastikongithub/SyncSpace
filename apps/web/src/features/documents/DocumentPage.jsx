@@ -548,8 +548,7 @@ function OpenDocument() {
           <Button data-autofocus variant="quiet" onClick={() => setConfirmTrash(false)}>
             Keep it
           </Button>
-          {/* Room for the busy mark, so its neighbour stays put. */}
-          <Button variant="danger" className="min-w-40" onClick={moveToTrash} busy={trashing}>
+          <Button variant="danger" onClick={moveToTrash} busy={trashing} busyLabel="Moving…">
             Move to trash
           </Button>
         </div>

@@ -98,9 +98,9 @@ export function TrashPage() {
                 <div className="flex flex-none flex-wrap gap-1">
                   <Button
                     size="sm"
-                    className="min-w-27 sm:min-w-27" // room for the busy mark, so its neighbour stays put
                     aria-describedby={`${document.id}-title`}
                     busy={restoring.has(document.id)}
+                    busyLabel="Restore" // a longer word would not fit beside “Delete permanently” on a phone
                     onClick={() => restore(document)}
                   >
                     Restore

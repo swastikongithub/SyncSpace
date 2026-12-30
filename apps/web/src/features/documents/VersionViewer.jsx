@@ -147,8 +147,7 @@ export function VersionViewer({ docId, version, role, online, onClose }) {
           <Button data-autofocus variant="quiet" onClick={() => setConfirming(false)}>
             Cancel
           </Button>
-          {/* Room for the busy mark, so its neighbour stays put. */}
-          <Button variant="primary" className="min-w-43" onClick={restore} busy={slow}>
+          <Button variant="primary" onClick={restore} busy={slow} busyLabel="Restoring…">
             Restore version
           </Button>
         </div>

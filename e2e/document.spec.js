@@ -481,11 +481,15 @@ test('the list of documents beside the page stays where it is while the workspac
 
 test('buttons keep their place and size while the server takes its time', async ({ page }) => {
   await startDocument(page, 'Patient');
-  await page.route(/\/api\/documents\/[a-f0-9]+\/(versions|trash)$/, async (route) => {
+  await page.route(/\/api\/documents\/[a-f0-9]+\/(versions(\/[a-f0-9]+\/restore)?|trash|untrash)$/, async (route) => {
     if (route.request().method() === 'POST') await new Promise((resolve) => setTimeout(resolve, 1500));
     await route.continue();
   });
   const places = (...buttons) => Promise.all(buttons.map((button) => button.boundingBox()));
+  // Letters measure differently from one system to the next. Wide ones here, so that a width that
+  // only suits one of them is found on all.
+  const WIDE_LETTERS = 'button { letter-spacing: 0.05em }';
+  await page.addStyleTag({ content: WIDE_LETTERS });
   await page.getByRole('button', { name: 'History' }).click();
   const save = page.locator('form button[type=submit]');
   const field = page.getByLabel(/^Name this version/);
@@ -493,18 +497,35 @@ test('buttons keep their place and size while the server takes its time', async 
   await save.click();
   await expect(save).toHaveAttribute('aria-disabled', 'true');
   expect(await places(save, field)).toEqual(before);
-  await expect(page.getByRole('button', { name: /^Saved by Patient/ })).toBeVisible();
+  const saved = page.getByRole('button', { name: /^Saved by Patient/ });
+  await expect(saved).toBeVisible();
+
+  // By their text: a button keeps its first words in the page while it shows others.
+  const dialog = page.getByRole('dialog');
+  const inDialog = (text) => dialog.getByRole('button').filter({ hasText: text });
+  const settled = () => expect.poll(() => dialog.evaluate((node) => node.getAnimations().length + (node.style.transform ? 1 : 0))).toBe(0);
+  const staysPut = async (button, neighbour) => {
+    const still = await places(neighbour, button);
+    await button.click();
+    await expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(await places(neighbour, button)).toEqual(still);
+  };
+  await saved.click();
+  await page.getByRole('button', { name: 'Restore this version' }).click();
+  await settled();
+  await staysPut(inDialog('Restore version'), inDialog('Cancel'));
+  await expect(dialog).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Document actions' }).click();
   await page.getByRole('menuitem', { name: 'Move to trash…' }).click();
-  const keep = page.getByRole('button', { name: 'Keep it' });
-  const move = page.getByRole('button', { name: 'Move to trash', exact: true });
-  await expect(keep).toBeFocused();
-  await expect.poll(async () => page.getByRole('dialog').evaluate((dialog) => dialog.getAnimations().length + (dialog.style.transform ? 1 : 0))).toBe(0);
-  const still = await places(keep, move);
-  await move.click();
-  await expect(move).toHaveAttribute('aria-disabled', 'true');
-  expect(await places(keep, move)).toEqual(still);
+  await expect(inDialog('Keep it')).toBeFocused();
+  await settled();
+  await staysPut(inDialog('Move to trash'), inDialog('Keep it'));
+  await page.waitForURL(/\/w\/[a-f0-9]+$/);
+
+  await page.goto(`${page.url()}/trash`);
+  await page.addStyleTag({ content: WIDE_LETTERS });
+  await staysPut(page.locator('main').getByRole('button').filter({ hasText: 'Restore' }), page.getByRole('button', { name: 'Delete permanently' }));
 });
 
 test('a message never covers a standing note, and the browser’s tab names the document', async ({ page, browser }) => {

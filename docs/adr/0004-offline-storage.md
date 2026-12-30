@@ -45,6 +45,8 @@ CRDTs let a deletion win over concurrent edits inside the deleted range. When a 
 
 A service worker (vite-plugin-pwa / Workbox) precaches the built app so it opens without a network. Document data never goes through the service worker.
 
+A new version downloads in the background. The landing, sign-in and create-account pages switch to it by themselves, but only if this is the only SyncSpace tab in the browser and nothing has been typed and no button pressed; otherwise, and everywhere inside the app, a message offers *Reload*. A new version reloads every open tab, which is why other tabs matter. Tabs count each other with a shared Web Lock.
+
 ## Consequences
 
 - The status shown in the UI is derived from committed facts: an IndexedDB transaction completing, and a server Ack after a MongoDB commit.

@@ -221,7 +221,7 @@ The visual identity was derived from the product's core idea: every replica is a
 | Server: auth, rate limits, permissions, documents, collaboration, offline, history, convergence, CSP, search, precompressed static delivery | 88 tests in 11 files | Real HTTP + WebSocket server, real MongoDB (in-memory or `TEST_MONGODB_URI`), the real sync engine |
 | Web: sync status wording, wet-ink marks, editor schema round-trips, link sanitising, sign-in, history, the landing page's story, sheets and devices | 77 | Node |
 | Shared: protocol framing, roles and search | 11 | Node |
-| End-to-end (Playwright, Chromium desktop and Pixel 7) | 138 | Production build served by the API, service worker active |
+| End-to-end (Playwright, Chromium desktop and Pixel 7) | 146 | Production build served by the API, service worker active |
 
 Highlights:
 
